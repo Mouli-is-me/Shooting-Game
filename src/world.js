@@ -146,30 +146,71 @@ export function drawTerrain(ctx) {
       }
     }
 
-    // Draw solid tactical cover
+    // Draw solid tactical cover (beveled crates with cross-bracing)
     for (const obs of chunk.obstacles) {
       const p = screenPos(obs.x, obs.y);
       if (p.x + obs.w < -40 || p.x > state.W + 40 || p.y + obs.h < -40 || p.y > state.H + 40) continue;
 
-      ctx.fillStyle = "#141d1f";
-      ctx.fillRect(p.x + 4, p.y + 4, obs.w, obs.h);
-      ctx.fillStyle = "#39484d";
+      ctx.fillStyle = "#0d1416";
+      ctx.fillRect(p.x + 6, p.y + 6, obs.w, obs.h);
+      ctx.fillStyle = "#324045";
       ctx.fillRect(p.x, p.y, obs.w, obs.h);
+      ctx.fillStyle = "#45575d";
+      ctx.fillRect(p.x + 4, p.y + 4, obs.w - 8, obs.h - 8);
       ctx.strokeStyle = "#6c828a";
       ctx.lineWidth = 2;
       ctx.strokeRect(p.x, p.y, obs.w, obs.h);
+      ctx.strokeStyle = "#222c30";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x + 6, p.y + 6);
+      ctx.lineTo(p.x + obs.w - 6, p.y + obs.h - 6);
+      ctx.moveTo(p.x + obs.w - 6, p.y + 6);
+      ctx.lineTo(p.x + 6, p.y + obs.h - 6);
+      ctx.stroke();
     }
   }
 }
 
 export function drawMinimap(mctx) {
   mctx.clearRect(0, 0, 145, 145);
-  mctx.fillStyle = "#08100f";
+  mctx.fillStyle = "#060e0e";
   mctx.fillRect(0, 0, 145, 145);
 
   const scale = 0.045;
   const cx = 72.5;
   const cy = 72.5;
+
+  // Radar rings & crosshairs
+  mctx.strokeStyle = "rgba(141,224,112,0.16)";
+  mctx.lineWidth = 1;
+  for (const r of [24, 48, 70]) {
+    mctx.beginPath();
+    mctx.arc(cx, cy, r, 0, Math.PI * 2);
+    mctx.stroke();
+  }
+  mctx.beginPath();
+  mctx.moveTo(cx, 0); mctx.lineTo(cx, 145);
+  mctx.moveTo(0, cy); mctx.lineTo(145, cy);
+  mctx.stroke();
+
+  // Radar sweep line
+  const sweep = state.elapsed * 2.2;
+  mctx.strokeStyle = "rgba(141,224,112,0.45)";
+  mctx.beginPath();
+  mctx.moveTo(cx, cy);
+  mctx.lineTo(cx + Math.cos(sweep) * 70, cy + Math.sin(sweep) * 70);
+  mctx.stroke();
+
+  // Player directional cone
+  if (state.player) {
+    mctx.fillStyle = "rgba(141,224,112,0.18)";
+    mctx.beginPath();
+    mctx.moveTo(cx, cy);
+    mctx.arc(cx, cy, 42, state.player.angle - 0.35, state.player.angle + 0.35);
+    mctx.closePath();
+    mctx.fill();
+  }
 
   mctx.fillStyle = "#8de070";
   mctx.beginPath();
@@ -180,7 +221,7 @@ export function drawMinimap(mctx) {
   for (const e of state.enemies) {
     const mx = cx + (e.x - state.player.x) * scale;
     const my = cy + (e.y - state.player.y) * scale;
-    if (mx > 4 && mx < 141 && my > 4 && my < 141) {
+    if (Math.hypot(mx - cx, my - cy) < 68) {
       mctx.fillRect(mx - 1.5, my - 1.5, 3, 3);
     }
   }
@@ -188,9 +229,11 @@ export function drawMinimap(mctx) {
   if (state.boss) {
     const mx = cx + (state.boss.x - state.player.x) * scale;
     const my = cy + (state.boss.y - state.player.y) * scale;
-    mctx.fillStyle = "#ffcf4d";
-    mctx.beginPath();
-    mctx.arc(mx, my, 5, 0, Math.PI * 2);
-    mctx.fill();
+    if (Math.hypot(mx - cx, my - cy) < 66) {
+      mctx.fillStyle = "#ffcf4d";
+      mctx.beginPath();
+      mctx.arc(mx, my, 5, 0, Math.PI * 2);
+      mctx.fill();
+    }
   }
 }

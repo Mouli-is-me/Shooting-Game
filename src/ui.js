@@ -157,6 +157,20 @@ export function closePowerups() {
 export function togglePause() {
   if (!state.running || state.dead) return;
   state.paused = !state.paused;
+  if (state.paused) {
+    const ps = $("pauseStats");
+    if (ps) {
+      const mins = Math.floor(state.elapsed / 60);
+      const secs = Math.floor(state.elapsed % 60);
+      const t = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      ps.innerHTML = `
+        <div class="pStat"><small>WAVE</small><strong>${String(state.wave).padStart(2, "0")}</strong></div>
+        <div class="pStat"><small>KILLS</small><strong>${state.kills}</strong></div>
+        <div class="pStat"><small>CREDITS</small><strong>${state.coins}</strong></div>
+        <div class="pStat"><small>TIME</small><strong>${t}</strong></div>
+      `;
+    }
+  }
   $("pauseScreen").classList.toggle("hidden", !state.paused);
 }
 

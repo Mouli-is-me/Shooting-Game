@@ -780,3 +780,150 @@ body.twin-stick .mobileActions{
   background:linear-gradient(90deg,var(--orange),var(--gold));
   transition:width .1s linear;
 }
+
+/* =========================================
+   FULL TACTICAL UI MAKEOVER
+========================================= */
+
+#game::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:repeating-linear-gradient(
+    to bottom,
+    rgba(255,255,255,0.015) 0px,
+    rgba(255,255,255,0.015) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  z-index:2;
+}
+
+.topbar{
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid #ffffff14;
+}
+
+.statbox{
+  background:linear-gradient(135deg,#081213ee,#0c181aee);
+  backdrop-filter:blur(10px);
+  border:1px solid #ffffff1f;
+  border-left:3px solid var(--green);
+  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);
+  box-shadow:0 4px 16px #00000055;
+}
+
+.statbox:nth-child(2){border-left-color:var(--blue)}
+.statbox:nth-child(3){border-left-color:var(--orange)}
+.statbox:nth-child(4){border-left-color:var(--gold)}
+.statbox:nth-child(5){border-left-color:#d4a8ff}
+
+.action{
+  background:linear-gradient(135deg,#0b1617ed,#081011ed);
+  backdrop-filter:blur(8px);
+  border:1px solid #ffffff22;
+  clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);
+  transition:border-color .15s,background .15s,transform .1s;
+}
+
+.action:hover{
+  border-color:var(--orange);
+  background:linear-gradient(135deg,#182426,#0d1718);
+  transform:translateX(-2px);
+}
+
+.action:active{
+  transform:scale(0.97);
+}
+
+.weaponHUD,.objective{
+  background:linear-gradient(135deg,#081213ee,#0c181aee);
+  backdrop-filter:blur(10px);
+  border:1px solid #ffffff22;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%);
+  box-shadow:0 6px 20px #00000066;
+}
+
+.bossUI{
+  background:#0a1112e6;
+  backdrop-filter:blur(8px);
+  border:1px solid #ff5b4088;
+  padding:8px 14px;
+  clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%,0 10px);
+}
+
+.bossFill{
+  background:repeating-linear-gradient(
+    -45deg,
+    #ff3b30,
+    #ff3b30 8px,
+    #d42c22 8px,
+    #d42c22 16px
+  );
+}
+
+.overlay{
+  backdrop-filter:blur(10px);
+  background:radial-gradient(circle at center,#0d191be8 0%,#040809f5 100%);
+}
+
+.panel{
+  background:linear-gradient(160deg,#101d1ff2,#080f10f8);
+  border:1px solid #ffffff28;
+  box-shadow:0 16px 48px #000000aa,inset 0 1px 0 #ffffff1a;
+  clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));
+  animation:panelIn .22s ease-out;
+}
+
+@keyframes panelIn{
+  from{opacity:0;transform:scale(0.95) translateY(8px)}
+  to{opacity:1;transform:scale(1) translateY(0)}
+}
+
+.minimap{
+  border-radius:50%;
+  border:2px solid #8de07066;
+  box-shadow:0 0 18px #8de07022,inset 0 0 12px #000000aa;
+  overflow:hidden;
+}
+
+.minimap canvas{
+  border-radius:50%;
+}
+
+.pauseStats{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+  margin:14px 0 18px;
+}
+
+.pStat{
+  background:#ffffff08;
+  border:1px solid #ffffff1a;
+  padding:8px 6px;
+  text-align:center;
+}
+
+.pStat small{
+  display:block;
+  font:10px Orbitron;
+  color:#9ba5a0;
+}
+
+.pStat strong{
+  display:block;
+  font:700 18px Orbitron;
+  color:var(--gold);
+  margin-top:2px;
+}
+
+.fireButton{
+  box-shadow:0 0 22px #ff642e88,inset 0 0 10px #ffffff44;
+}
+
+.joystick,.aimJoystick{
+  backdrop-filter:blur(4px);
+  box-shadow:inset 0 0 16px #00000066;
+}

@@ -400,13 +400,15 @@ export function drawEntities(ctx) {
   }
   ctx.textBaseline = "alphabetic";
 
-  // Enemies
+  // Enemies (distinct tactical silhouettes per archetype)
   for (const e of state.enemies) {
     const pos = screenPos(e.x, e.y);
+    const ea = Math.atan2(state.player.y - e.y, state.player.x - e.x);
+
     // Sniper laser-sight telegraph
     if (e.type === "sniper" && e.shootTimer < 0.7 && distance(e, state.player) < 520) {
       const pPos = screenPos(state.player.x, state.player.y);
-      ctx.strokeStyle = "#ff4d4d88";
+      ctx.strokeStyle = `rgba(255,77,77,${0.35 + Math.abs(Math.sin(state.elapsed * 18)) * 0.4})`;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(pos.x, pos.y);
@@ -414,38 +416,126 @@ export function drawEntities(ctx) {
       ctx.stroke();
     }
 
-    ctx.fillStyle =
-      e.type === "heavy" ? "#b94a3e" : e.type === "scout" ? "#e39b3b" : e.type === "sniper" ? "#9d6bff" : "#d65242";
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    ctx.rotate(ea);
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
     ctx.beginPath();
-    ctx.arc(pos.x, pos.y, e.radius, 0, Math.PI * 2);
+    ctx.ellipse(-2, 4, e.radius, e.radius * 0.85, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#00000088";
-    ctx.fillRect(pos.x - 18, pos.y - e.radius - 11, 36, 4);
-    ctx.fillStyle = "#ff5b40";
-    ctx.fillRect(pos.x - 18, pos.y - e.radius - 11, 36 * Math.max(0, e.hp / e.maxHp), 4);
+    if (e.type === "scout") {
+      // Sleek fast chevron
+      ctx.fillStyle = "#e39b3b";
+      ctx.beginPath();
+      ctx.moveTo(e.radius + 3, 0);
+      ctx.lineTo(-e.radius, -e.radius * 0.85);
+      ctx.lineTo(-e.radius * 0.45, 0);
+      ctx.lineTo(-e.radius, e.radius * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#ffd98a";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else if (e.type === "heavy") {
+      // Broad-shouldered juggernaut with shield trim
+      ctx.fillStyle = "#5a221d";
+      ctx.fillRect(-e.radius * 0.7, -e.radius, e.radius * 1.4, e.radius * 2);
+      ctx.fillStyle = "#b94a3e";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius * 0.88, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ff9e5e";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius + 1, -0.8, 0.8);
+      ctx.stroke();
+      ctx.fillStyle = "#222";
+      ctx.fillRect(6, -5, 16, 10);
+    } else if (e.type === "sniper") {
+      // Hooded/scoped marksman
+      ctx.fillStyle = "#4d2f85";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#9d6bff";
+      ctx.beginPath();
+      ctx.arc(2, 0, e.radius * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1b1b1f";
+      ctx.fillRect(6, -2.5, 22, 5);
+      ctx.fillStyle = "#ff4d4d";
+      ctx.fillRect(24, -1.5, 3, 3);
+    } else {
+      // Standard armored soldier
+      ctx.fillStyle = "#6e2a23";
+      ctx.fillRect(-7, -e.radius + 1, 14, (e.radius - 1) * 2);
+      ctx.fillStyle = "#d65242";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius * 0.78, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#222";
+      ctx.fillRect(6, -3, 14, 6);
+    }
+    ctx.restore();
+
+    ctx.fillStyle = "#00000099";
+    ctx.fillRect(pos.x - 18, pos.y - e.radius - 12, 36, 4);
+    ctx.fillStyle = e.type === "sniper" ? "#b78cff" : e.type === "scout" ? "#ffbe55" : "#ff5b40";
+    ctx.fillRect(pos.x - 18, pos.y - e.radius - 12, 36 * Math.max(0, e.hp / e.maxHp), 4);
   }
 
-  // Boss
+  // Boss (multi-layered Armored Commander with rotating shield ring)
   if (state.boss) {
     const b = state.boss;
     const pos = screenPos(b.x, b.y);
+    const ba = Math.atan2(state.player.y - b.y, state.player.x - b.x);
     const phase2 = b.hp < b.maxHp * 0.5;
+
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+
     if (phase2) {
       ctx.globalAlpha = 0.25;
       ctx.fillStyle = "#ff3b30";
       ctx.beginPath();
-      ctx.arc(pos.x, pos.y, b.radius + 12 + pulse, 0, Math.PI * 2);
+      ctx.arc(0, 0, b.radius + 14 + pulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = phase2 ? "#a81414" : "#8a1f1f";
-    ctx.beginPath();
-    ctx.arc(pos.x, pos.y, b.radius, 0, Math.PI * 2);
-    ctx.fill();
+
+    // Rotating outer shield ring
+    ctx.save();
+    ctx.rotate(state.elapsed * (phase2 ? 2.2 : 1.1));
     ctx.strokeStyle = phase2 ? "#ff4d4d" : "#ffcf4d";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([18, 12]);
+    ctx.beginPath();
+    ctx.arc(0, 0, b.radius + 6, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+
+    // Hull & turret
+    ctx.rotate(ba);
+    ctx.fillStyle = phase2 ? "#7a1010" : "#5e1818";
+    ctx.beginPath();
+    ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = phase2 ? "#ff642e" : "#ffcf4d";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#1c1c20";
+    ctx.fillRect(8, -12, 28, 7);
+    ctx.fillRect(8, 5, 28, 7);
+
+    ctx.fillStyle = phase2 ? "#ff3b30" : "#ffcf4d";
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   // Bullets
@@ -485,20 +575,50 @@ export function drawEntities(ctx) {
   }
   ctx.globalAlpha = 1;
 
-  // Player
+  // Player (detailed top-down tactical operator)
   const pl = state.player;
   const pPos = screenPos(pl.x, pl.y);
   ctx.save();
   ctx.translate(pPos.x, pPos.y);
   ctx.rotate(pl.angle);
 
-  ctx.fillStyle = pl.dashTimer > 0 ? "#65c9ff" : pl.invulnerable > 0 ? "#ffffff" : "#8de070";
+  // Dash glow aura
+  if (pl.dashTimer > 0) {
+    ctx.fillStyle = "rgba(101,201,255,0.28)";
+    ctx.beginPath();
+    ctx.arc(-8, 0, pl.radius + 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.beginPath();
-  ctx.arc(0, 0, pl.radius, 0, Math.PI * 2);
+  ctx.ellipse(-2, 4, pl.radius, pl.radius * 0.85, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#222";
-  ctx.fillRect(10, -4, 18, 8);
+  // Tactical shoulders / vest
+  ctx.fillStyle = pl.invulnerable > 0 ? "#ffffff" : "#2f5732";
+  ctx.fillRect(-8, -pl.radius + 1, 16, (pl.radius - 1) * 2);
+
+  // Weapon barrel & muzzle flash
+  ctx.fillStyle = "#1c2224";
+  ctx.fillRect(6, -3.5, 22, 7);
+  ctx.fillStyle = "#6c828a";
+  ctx.fillRect(10, -2, 8, 4);
+  if (state.shootTimer > 0.06) {
+    ctx.fillStyle = "#ffd27d";
+    ctx.beginPath();
+    ctx.arc(30, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Helmet & visor
+  ctx.fillStyle = pl.dashTimer > 0 ? "#65c9ff" : pl.invulnerable > 0 ? "#ffffff" : "#8de070";
+  ctx.beginPath();
+  ctx.arc(0, 0, pl.radius * 0.68, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0e1d1f";
+  ctx.fillRect(4, -5, 5, 10);
   ctx.restore();
 
   // Reload progress ring around player
