@@ -8,12 +8,17 @@ function hash(x, y) {
   return n - Math.floor(n);
 }
 
+export function clearWorld() {
+  chunks.clear();
+}
+
 function generateChunk(cx, cy) {
   const key = `${cx},${cy}`;
   if (chunks.has(key)) return chunks.get(key);
 
   const items = [];
   const obstacles = [];
+  const hazards = [];
   const baseX = cx * CHUNK_SIZE;
   const baseY = cy * CHUNK_SIZE;
 
@@ -29,21 +34,70 @@ function generateChunk(cx, cy) {
     });
   }
 
-  // Solid tactical cover (crates/bunkers) — skip origin chunk center so player never spawns inside cover
-  const numObs = cx === 0 && cy === 0 ? 1 : 2;
+  // Interactive & destructible cover
+  const numObs = cx === 0 && cy === 0 ? 2 : 3;
   for (let i = 0; i < numObs; i++) {
-    const ox = baseX + 120 + hash(cx * 13 + i, cy * 29) * (CHUNK_SIZE - 240);
-    const oy = baseY + 120 + hash(cy * 19 + i, cx * 37) * (CHUNK_SIZE - 240);
-    if (Math.hypot(ox, oy) < 160) continue;
+    const ox = baseX + 100 + hash(cx * 13 + i, cy * 29) * (CHUNK_SIZE - 200);
+    const oy = baseY + 100 + hash(cy * 19 + i, cx * 37) * (CHUNK_SIZE - 200);
+    if (Math.hypot(ox, oy) < 170) continue;
+
+    const roll = hash(cx * 41 + i, cy * 53 + i);
+    let kind = "crate";
+    let w = 54 + hash(i, cx * 7) * 26;
+    let h = 54 + hash(i, cy * 11) * 26;
+    let hp = 110;
+
+    if (roll > 0.78) {
+      kind = "barrel";
+      w = 34;
+      h = 34;
+      hp = 35;
+    } else if (roll > 0.60) {
+      kind = "supply";
+      w = 44;
+      h = 44;
+      hp = 45;
+    } else if (roll > 0.35) {
+      kind = "barricade";
+      w = 78;
+      h = 30;
+      hp = 140;
+    }
+
     obstacles.push({
       x: ox,
       y: oy,
-      w: 56 + hash(i, cx * 7) * 32,
-      h: 56 + hash(i, cy * 11) * 32,
+      w,
+      h,
+      kind,
+      hp,
+      maxHp: hp,
+      destroyed: false,
     });
   }
 
-  const chunk = { items, obstacles };
+  // Environmental hazards (skip origin chunk center)
+  if (!(cx === 0 && cy === 0)) {
+    const hRoll = hash(cx * 73, cy * 97);
+    if (hRoll > 0.42) {
+      const hx = baseX + 150 + hash(cx * 23, cy * 19) * (CHUNK_SIZE - 300);
+      const hy = baseY + 150 + hash(cy * 31, cx * 43) * (CHUNK_SIZE - 300);
+      const isElectric = hRoll > 0.72;
+      hazards.push({
+        x: hx,
+        y: hy,
+        kind: isElectric ? "electric" : "mine",
+        radius: isElectric ? 52 : 16,
+        triggerRadius: isElectric ? 52 : 34,
+        armed: false,
+        fuse: 0.45,
+        tickTimer: 0,
+        exploded: false,
+      });
+    }
+  }
+
+  const chunk = { items, obstacles, hazards };
   chunks.set(key, chunk);
   return chunk;
 }
@@ -64,6 +118,7 @@ export function resolveObstacleCollision(entity, radius) {
   const list = getVisibleChunks();
   for (const chunk of list) {
     for (const obs of chunk.obstacles) {
+      if (obs.destroyed) continue;
       const closestX = Math.max(obs.x, Math.min(entity.x, obs.x + obs.w));
       const closestY = Math.max(obs.y, Math.min(entity.y, obs.y + obs.h));
       const dx = entity.x - closestX;
@@ -82,12 +137,31 @@ export function pointHitsObstacle(x, y) {
   const list = getVisibleChunks();
   for (const chunk of list) {
     for (const obs of chunk.obstacles) {
+      if (obs.destroyed) continue;
       if (x >= obs.x && x <= obs.x + obs.w && y >= obs.y && y <= obs.y + obs.h) {
-        return true;
+        return obs;
       }
     }
   }
-  return false;
+  return null;
+}
+
+export function damageObstacle(obs, amount, callbacks) {
+  if (!obs || obs.destroyed) return;
+  obs.hp -= amount;
+  if (obs.hp > 0) return;
+
+  obs.destroyed = true;
+  const cx = obs.x + obs.w / 2;
+  const cy = obs.y + obs.h / 2;
+
+  if (obs.kind === "barrel") {
+    callbacks.onBarrelExplode(cx, cy);
+  } else if (obs.kind === "supply") {
+    callbacks.onSupplyDrop(cx, cy);
+  } else {
+    callbacks.onCrateBreak(cx, cy);
+  }
 }
 
 export function screenPos(x, y) {
@@ -146,28 +220,96 @@ export function drawTerrain(ctx) {
       }
     }
 
-    // Draw solid tactical cover (beveled crates with cross-bracing)
+    // Draw environmental hazards
+    for (const hz of chunk.hazards) {
+      if (hz.exploded) continue;
+      const p = screenPos(hz.x, hz.y);
+      if (p.x < -80 || p.x > state.W + 80 || p.y < -80 || p.y > state.H + 80) continue;
+
+      if (hz.kind === "electric") {
+        const pulse = Math.sin(state.elapsed * 8) * 0.12 + 0.25;
+        ctx.fillStyle = `rgba(101, 201, 255, ${pulse})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, hz.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#65c9ffaa";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        // Mine
+        if (hz.armed) {
+          ctx.strokeStyle = "#ff3b30aa";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, hz.triggerRadius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#2b2f30";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = hz.armed || Math.sin(state.elapsed * 8) > 0 ? "#ff3b30" : "#6b1d1d";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Draw solid destructible cover
     for (const obs of chunk.obstacles) {
+      if (obs.destroyed) continue;
       const p = screenPos(obs.x, obs.y);
       if (p.x + obs.w < -40 || p.x > state.W + 40 || p.y + obs.h < -40 || p.y > state.H + 40) continue;
 
       ctx.fillStyle = "#0d1416";
-      ctx.fillRect(p.x + 6, p.y + 6, obs.w, obs.h);
-      ctx.fillStyle = "#324045";
-      ctx.fillRect(p.x, p.y, obs.w, obs.h);
-      ctx.fillStyle = "#45575d";
-      ctx.fillRect(p.x + 4, p.y + 4, obs.w - 8, obs.h - 8);
-      ctx.strokeStyle = "#6c828a";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(p.x, p.y, obs.w, obs.h);
-      ctx.strokeStyle = "#222c30";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(p.x + 6, p.y + 6);
-      ctx.lineTo(p.x + obs.w - 6, p.y + obs.h - 6);
-      ctx.moveTo(p.x + obs.w - 6, p.y + 6);
-      ctx.lineTo(p.x + 6, p.y + obs.h - 6);
-      ctx.stroke();
+      ctx.fillRect(p.x + 5, p.y + 5, obs.w, obs.h);
+
+      if (obs.kind === "barrel") {
+        const cx = p.x + obs.w / 2;
+        const cy = p.y + obs.h / 2;
+        ctx.fillStyle = "#b82d25";
+        ctx.beginPath();
+        ctx.arc(cx, cy, obs.w / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ffcf4d";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = "#ffcf4d";
+        ctx.font = "700 11px Orbitron";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("!", cx, cy);
+        ctx.textBaseline = "alphabetic";
+      } else if (obs.kind === "supply") {
+        ctx.fillStyle = "#3a4d34";
+        ctx.fillRect(p.x, p.y, obs.w, obs.h);
+        ctx.strokeStyle = "#e9bd65";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(p.x, p.y, obs.w, obs.h);
+        ctx.fillStyle = "#e9bd65";
+        ctx.font = "700 14px Orbitron";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("+", p.x + obs.w / 2, p.y + obs.h / 2);
+        ctx.textBaseline = "alphabetic";
+      } else {
+        ctx.fillStyle = obs.kind === "barricade" ? "#4a4f52" : "#324045";
+        ctx.fillRect(p.x, p.y, obs.w, obs.h);
+        ctx.fillStyle = obs.kind === "barricade" ? "#5c6366" : "#45575d";
+        ctx.fillRect(p.x + 4, p.y + 4, obs.w - 8, obs.h - 8);
+        ctx.strokeStyle = "#6c828a";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x, p.y, obs.w, obs.h);
+      }
+
+      if (obs.hp < obs.maxHp) {
+        ctx.fillStyle = "#00000099";
+        ctx.fillRect(p.x, p.y - 7, obs.w, 4);
+        ctx.fillStyle = obs.kind === "barrel" ? "#ff5b40" : "#e9bd65";
+        ctx.fillRect(p.x, p.y - 7, obs.w * Math.max(0, obs.hp / obs.maxHp), 4);
+      }
     }
   }
 }
@@ -181,7 +323,6 @@ export function drawMinimap(mctx) {
   const cx = 72.5;
   const cy = 72.5;
 
-  // Radar rings & crosshairs
   mctx.strokeStyle = "rgba(141,224,112,0.16)";
   mctx.lineWidth = 1;
   for (const r of [24, 48, 70]) {
@@ -194,7 +335,6 @@ export function drawMinimap(mctx) {
   mctx.moveTo(0, cy); mctx.lineTo(145, cy);
   mctx.stroke();
 
-  // Radar sweep line
   const sweep = state.elapsed * 2.2;
   mctx.strokeStyle = "rgba(141,224,112,0.45)";
   mctx.beginPath();
@@ -202,7 +342,6 @@ export function drawMinimap(mctx) {
   mctx.lineTo(cx + Math.cos(sweep) * 70, cy + Math.sin(sweep) * 70);
   mctx.stroke();
 
-  // Player directional cone
   if (state.player) {
     mctx.fillStyle = "rgba(141,224,112,0.18)";
     mctx.beginPath();

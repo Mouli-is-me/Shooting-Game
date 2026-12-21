@@ -60,6 +60,7 @@ export const state = {
   pickups: [],
   floatingTexts: [],
   hitMarkers: [],
+  telegraphs: [],
   hitMarkerTimer: 0,
   combo: 0,
   comboTimer: 0,

@@ -1,6 +1,28 @@
 import { state, rand, distance, $ } from "./state.js";
 import { playSound, vibrate } from "./audio.js";
-import { screenPos } from "./world.js";
+import { screenPos, resolveObstacleCollision, getVisibleChunks } from "./world.js";
+
+export const ENEMY_TYPES = {
+  soldier: { radius: 16, hp: 65, speed: 120, damage: 10, credits: 12, xp: 18, flank: 0.25 },
+  scout: { radius: 14, hp: 42, speed: 170, damage: 8, credits: 14, xp: 20, flank: 0.78 },
+  heavy: { radius: 22, hp: 145, speed: 82, damage: 18, credits: 26, xp: 36, flank: 0 },
+  sniper: { radius: 15, hp: 52, speed: 105, damage: 16, credits: 22, xp: 28, flank: 0 },
+  shield: { radius: 18, hp: 110, speed: 98, damage: 14, credits: 24, xp: 30, flank: 0 },
+  runner: { radius: 14, hp: 40, speed: 195, damage: 0, credits: 18, xp: 24, flank: 0 },
+  medic: { radius: 16, hp: 68, speed: 105, damage: 6, credits: 25, xp: 32, flank: -0.4 },
+  commander: { radius: 20, hp: 130, speed: 100, damage: 14, credits: 35, xp: 45, flank: 0 },
+};
+
+export const BOSS_TYPES = {
+  armored_commander: {
+    name: "ARMORED COMMANDER",
+    radius: 36,
+    baseHp: 950,
+    hpPerWave: 190,
+    speed: 92,
+    reward: 220,
+  },
+};
 
 export function createPlayer() {
   state.player = {
@@ -66,55 +88,87 @@ export function dash(ui) {
 }
 
 export function spawnFloatingText(x, y, text, color = "#fff") {
-  state.floatingTexts.push({
+  state.floatingTexts.push({ x, y, text, color, life: 0.65, max: 0.65 });
+}
+
+export function spawnEnemy(forceType = null, sx = null, sy = null) {
+  const angle = rand(0, Math.PI * 2);
+  const dist = Math.max(state.W, state.H) * 0.58 + 90;
+  const x = sx ?? state.player.x + Math.cos(angle) * dist;
+  const y = sy ?? state.player.y + Math.sin(angle) * dist;
+
+  let type = forceType;
+  if (!type) {
+    const r = Math.random();
+    if (state.wave >= 4 && r > 0.90) type = "commander";
+    else if (state.wave >= 3 && r > 0.80) type = "medic";
+    else if (state.wave >= 2 && r > 0.70) type = "runner";
+    else if (state.wave >= 2 && r > 0.59) type = "shield";
+    else if (state.wave >= 2 && r > 0.47) type = "sniper";
+    else if (r > 0.30) type = "scout";
+    else if (r > 0.16) type = "heavy";
+    else type = "soldier";
+  }
+
+  const cfg = ENEMY_TYPES[type] || ENEMY_TYPES.soldier;
+  const hpScale = 1 + state.wave * 0.13;
+
+  state.enemies.push({
     x,
     y,
-    text,
-    color,
-    life: 0.65,
-    max: 0.65,
+    type,
+    radius: cfg.radius,
+    hp: cfg.hp * hpScale,
+    maxHp: cfg.hp * hpScale,
+    speed: cfg.speed,
+    damage: cfg.damage,
+    angle: Math.atan2(state.player.y - y, state.player.x - x),
+    flankDir: Math.random() < 0.5 ? 1 : -1,
+    shootTimer: rand(0.8, 2.0),
+    repositionTimer: 0,
+    abilityTimer: rand(1.2, 2.5),
+    fuseTimer: -1,
+    buffed: false,
+    patrolAngle: rand(0, Math.PI * 2),
+    patrolTimer: rand(1, 3),
+    engaged: sx !== null,
   });
 }
 
-export function spawnEnemy() {
-  const angle = rand(0, Math.PI * 2);
-  const dist = Math.max(state.W, state.H) * 0.6 + 100;
-  const r = Math.random();
-  let type = "soldier";
-  if (r > 0.78) type = "heavy";
-  else if (r > 0.56) type = "scout";
-  else if (r > 0.42 && state.wave >= 2) type = "sniper";
-
-  const hpScale = 1 + state.wave * 0.14;
-  state.enemies.push({
-    x: state.player.x + Math.cos(angle) * dist,
-    y: state.player.y + Math.sin(angle) * dist,
-    type,
-    radius: type === "heavy" ? 22 : 16,
-    hp: (type === "heavy" ? 130 : type === "scout" ? 42 : type === "sniper" ? 50 : 65) * hpScale,
-    maxHp: (type === "heavy" ? 130 : type === "scout" ? 42 : type === "sniper" ? 50 : 65) * hpScale,
-    speed: type === "heavy" ? 85 : type === "scout" ? 165 : type === "sniper" ? 105 : 120,
-    damage: type === "heavy" ? 18 : 10,
-    shootTimer: rand(0.8, 2.2),
-  });
+export function damageEnemy(e, rawDamage, bulletAngle, ui) {
+  let dmg = rawDamage;
+  if (e.type === "shield" && bulletAngle !== null) {
+    // Check if bullet hits the front of the shield
+    const incomingAngle = bulletAngle + Math.PI;
+    let diff = Math.abs(((incomingAngle - e.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (diff < 1.15) {
+      dmg *= 0.25;
+      spawnFloatingText(e.x, e.y - e.radius - 16, "SHIELD", "#65c9ff");
+    }
+  }
+  e.hp -= dmg;
+  e.engaged = true;
+  spawnFloatingText(e.x, e.y - e.radius - 6, String(Math.round(dmg)), "#ffd27d");
+  return dmg;
 }
 
 export function killEnemy(e, ui) {
+  const cfg = ENEMY_TYPES[e.type] || ENEMY_TYPES.soldier;
   state.kills++;
   state.totalKills++;
   state.waveKills++;
   state.combo++;
   state.comboTimer = 3.5;
   const bonus = state.combo >= 3 ? Math.min(state.combo * 2, 20) : 0;
-  state.coins += (e.type === "heavy" ? 25 : 12) + bonus;
-  gainXP(e.type === "heavy" ? 35 : 18, ui);
+  state.coins += cfg.credits + bonus;
+  gainXP(cfg.xp, ui);
   updateMission("kills", 1, ui);
 
   if (state.combo >= 5 && ui && state.combo % 5 === 0) {
     ui.notify(`${state.combo}x KILLSTREAK! +${bonus} CR`);
   }
 
-  if (Math.random() < 0.25) spawnPickup(e.x, e.y);
+  if (Math.random() < 0.26) spawnPickup(e.x, e.y);
 
   for (let i = 0; i < 10; i++) {
     state.particles.push({
@@ -124,40 +178,221 @@ export function killEnemy(e, ui) {
       vy: rand(-150, 150),
       life: 0.4,
       max: 0.4,
-      color: "#ff642e",
+      color: e.type === "runner" ? "#ff9e5e" : "#ff642e",
       size: rand(3, 7),
     });
   }
 }
 
-export function spawnBoss(ui) {
+export function updateEnemies(dt, ui) {
+  const p = state.player;
+  const detectRange = state.attachments.silencer ? 460 : 720;
+
+  // Reset buff flags & apply Commander aura
+  for (const e of state.enemies) e.buffed = false;
+  for (const cmd of state.enemies) {
+    if (cmd.type !== "commander") continue;
+    for (const ally of state.enemies) {
+      if (ally !== cmd && distance(cmd, ally) < 210) {
+        ally.buffed = true;
+      }
+    }
+  }
+
+  for (let i = state.enemies.length - 1; i >= 0; i--) {
+    const e = state.enemies[i];
+    const cfg = ENEMY_TYPES[e.type] || ENEMY_TYPES.soldier;
+    const d = distance(e, p);
+    const toPlayer = Math.atan2(p.y - e.y, p.x - e.x);
+
+    if (d < detectRange) e.engaged = true;
+
+    // Explosive Runner fuse countdown
+    if (e.type === "runner") {
+      if (e.fuseTimer < 0 && d < 68) {
+        e.fuseTimer = 0.55;
+      }
+      if (e.fuseTimer >= 0) {
+        e.fuseTimer -= dt;
+        if (e.fuseTimer <= 0) {
+          explosion(e.x, e.y, "#ff5b40", ui, true);
+          state.enemies.splice(i, 1);
+          continue;
+        }
+      }
+    }
+
+    // Medic healing pulse
+    if (e.type === "medic") {
+      e.abilityTimer -= dt;
+      if (e.abilityTimer <= 0) {
+        e.abilityTimer = 2.6;
+        let healed = false;
+        for (const ally of state.enemies) {
+          if (ally !== e && ally.hp < ally.maxHp && distance(e, ally) < 165) {
+            ally.hp = Math.min(ally.maxHp, ally.hp + 18);
+            spawnFloatingText(ally.x, ally.y - 16, "+18", "#82d875");
+            healed = true;
+          }
+        }
+        if (healed) {
+          state.particles.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.35, max: 0.35, color: "#82d875", size: 22 });
+        }
+      }
+    }
+
+    // Movement & AI role logic
+    const spd = e.speed * (e.buffed ? 1.25 : 1);
+    let moveAngle = toPlayer;
+    let shouldMove = true;
+
+    if (!e.engaged) {
+      e.patrolTimer -= dt;
+      if (e.patrolTimer <= 0) {
+        e.patrolAngle = rand(0, Math.PI * 2);
+        e.patrolTimer = rand(1.5, 3.2);
+      }
+      moveAngle = e.patrolAngle;
+    } else if (e.type === "sniper") {
+      if (e.repositionTimer > 0) {
+        e.repositionTimer -= dt;
+        moveAngle = toPlayer + Math.PI * 0.65 * e.flankDir;
+      } else if (d < 290) {
+        moveAngle = toPlayer + Math.PI;
+      } else if (d <= 440) {
+        shouldMove = false;
+      }
+    } else if (e.type === "medic") {
+      if (d < 240) moveAngle = toPlayer + Math.PI;
+      else moveAngle = toPlayer + cfg.flank * e.flankDir;
+    } else if (cfg.flank !== 0 && d > 110) {
+      moveAngle = toPlayer + cfg.flank * e.flankDir;
+    }
+
+    // Separation vector to prevent overcrowding
+    let sepX = 0;
+    let sepY = 0;
+    for (let j = 0; j < state.enemies.length; j++) {
+      if (i === j) continue;
+      const other = state.enemies[j];
+      const dx = e.x - other.x;
+      const dy = e.y - other.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = e.radius + other.radius + 8;
+      if (dist > 0.01 && dist < minDist) {
+        const push = (minDist - dist) / minDist;
+        sepX += (dx / dist) * push * 110;
+        sepY += (dy / dist) * push * 110;
+      }
+    }
+
+    if (shouldMove) {
+      const vx = Math.cos(moveAngle) * (e.engaged ? spd : spd * 0.4) + sepX;
+      const vy = Math.sin(moveAngle) * (e.engaged ? spd : spd * 0.4) + sepY;
+      e.x += vx * dt;
+      e.y += vy * dt;
+      resolveObstacleCollision(e, e.radius);
+    }
+
+    e.angle = e.engaged ? toPlayer : moveAngle;
+
+    // Ranged firing for Sniper & Commander
+    if (e.engaged && (e.type === "sniper" || e.type === "commander")) {
+      e.shootTimer -= dt * (e.buffed ? 1.25 : 1);
+      if (e.shootTimer <= 0 && d < 540) {
+        if (e.type === "sniper") {
+          e.shootTimer = 2.3;
+          e.repositionTimer = 0.85;
+          state.enemyBullets.push({
+            x: e.x,
+            y: e.y,
+            vx: Math.cos(toPlayer) * 480,
+            vy: Math.sin(toPlayer) * 480,
+            damage: 15,
+            life: 2.0,
+          });
+        } else {
+          e.shootTimer = 1.9;
+          for (const off of [-0.14, 0.14]) {
+            state.enemyBullets.push({
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(toPlayer + off) * 380,
+              vy: Math.sin(toPlayer + off) * 380,
+              damage: 11,
+              life: 1.8,
+            });
+          }
+        }
+      }
+    }
+
+    if (e.damage > 0 && d < e.radius + p.radius) {
+      damagePlayer(e.damage, ui);
+    }
+  }
+}
+
+export function spawnBoss(ui, bossKey = "armored_commander") {
+  const cfg = BOSS_TYPES[bossKey] || BOSS_TYPES.armored_commander;
   const angle = rand(0, Math.PI * 2);
+  const hp = cfg.baseHp + state.wave * cfg.hpPerWave;
   state.boss = {
+    key: bossKey,
+    name: cfg.name,
     x: state.player.x + Math.cos(angle) * 520,
     y: state.player.y + Math.sin(angle) * 520,
-    radius: 36,
-    hp: 900 + state.wave * 180,
-    maxHp: 900 + state.wave * 180,
-    speed: 90,
-    shootTimer: 1.5,
+    radius: cfg.radius,
+    hp,
+    maxHp: hp,
+    speed: cfg.speed,
+    reward: cfg.reward,
+    shootTimer: 1.4,
+    mortarTimer: 4.5,
+    summon70: false,
+    summon35: false,
+    phase2Notified: false,
   };
   $("bossUI").style.display = "block";
   playSound("boss");
-  if (ui) ui.notify("ARMORED COMMANDER INBOUND!");
+  if (ui) ui.notify(`${cfg.name} INBOUND!`);
 }
 
 export function updateBoss(dt, ui) {
   const b = state.boss;
   if (!b) return;
 
-  const phase2 = b.hp < b.maxHp * 0.5;
+  const hpPct = b.hp / b.maxHp;
+  const phase2 = hpPct < 0.5;
+  if (phase2 && !b.phase2Notified) {
+    b.phase2Notified = true;
+    playSound("boss");
+    if (ui) ui.notify("COMMANDER ENRAGED — PHASE 2!");
+  }
+
+  // Summon reinforcements at 70% and 35% HP
+  if (!b.summon70 && hpPct <= 0.7) {
+    b.summon70 = true;
+    spawnEnemy("scout", b.x + 65, b.y);
+    spawnEnemy("scout", b.x - 65, b.y);
+    if (ui) ui.notify("BOSS SUMMONED ESCORTS!");
+  }
+  if (!b.summon35 && hpPct <= 0.35) {
+    b.summon35 = true;
+    spawnEnemy("shield", b.x, b.y + 70);
+    spawnEnemy("medic", b.x, b.y - 70);
+    if (ui) ui.notify("BOSS CALLED REINFORCEMENTS!");
+  }
+
   const a = Math.atan2(state.player.y - b.y, state.player.x - b.x);
   b.x += Math.cos(a) * b.speed * (phase2 ? 1.35 : 1) * dt;
   b.y += Math.sin(a) * b.speed * (phase2 ? 1.35 : 1) * dt;
+  resolveObstacleCollision(b, b.radius);
 
+  // Spread barrage
   b.shootTimer -= dt;
   if (b.shootTimer <= 0) {
-    b.shootTimer = phase2 ? 0.95 : 1.4;
+    b.shootTimer = phase2 ? 0.95 : 1.45;
     const spreadCount = phase2 ? 3 : 2;
     for (let i = -spreadCount; i <= spreadCount; i++) {
       const ang = a + i * 0.16;
@@ -172,8 +407,88 @@ export function updateBoss(dt, ui) {
     }
   }
 
+  // Telegraphed AoE Mortar strikes
+  b.mortarTimer -= dt;
+  if (b.mortarTimer <= 0) {
+    b.mortarTimer = phase2 ? 3.2 : 4.8;
+    const count = phase2 ? 3 : 2;
+    for (let i = 0; i < count; i++) {
+      state.telegraphs.push({
+        x: state.player.x + rand(-110, 110),
+        y: state.player.y + rand(-110, 110),
+        radius: 75,
+        timer: 1.15,
+        maxTimer: 1.15,
+        damage: 26,
+      });
+    }
+  }
+
   if (distance(b, state.player) < b.radius + state.player.radius) {
     damagePlayer(20, ui);
+  }
+}
+
+export function updateTelegraphs(dt, ui) {
+  for (let i = state.telegraphs.length - 1; i >= 0; i--) {
+    const t = state.telegraphs[i];
+    t.timer -= dt;
+    if (t.timer <= 0) {
+      playSound("explosion");
+      state.shake = Math.max(state.shake, 8);
+      for (let k = 0; k < 14; k++) {
+        const a = rand(0, Math.PI * 2);
+        const sp = rand(60, 200);
+        state.particles.push({
+          x: t.x,
+          y: t.y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: 0.35,
+          max: 0.35,
+          color: "#ff4d4d",
+          size: rand(4, 8),
+        });
+      }
+      if (distance(t, state.player) < t.radius + state.player.radius * 0.5) {
+        damagePlayer(t.damage, ui);
+      }
+      state.telegraphs.splice(i, 1);
+    }
+  }
+}
+
+export function updateHazards(dt, ui) {
+  const p = state.player;
+  const list = getVisibleChunks();
+  for (const chunk of list) {
+    for (const hz of chunk.hazards) {
+      if (hz.exploded) continue;
+      if (hz.kind === "electric") {
+        hz.tickTimer = Math.max(0, hz.tickTimer - dt);
+        if (hz.tickTimer <= 0 && distance(hz, p) < hz.radius + p.radius * 0.5) {
+          hz.tickTimer = 0.65;
+          damagePlayer(8, ui);
+          spawnFloatingText(p.x, p.y - 24, "SHOCK", "#65c9ff");
+        }
+      } else {
+        // Mine
+        if (!hz.armed) {
+          const triggeredByPlayer = distance(hz, p) < hz.triggerRadius + p.radius;
+          const triggeredByEnemy = state.enemies.some((e) => distance(hz, e) < hz.triggerRadius + e.radius);
+          if (triggeredByPlayer || triggeredByEnemy) {
+            hz.armed = true;
+            playSound("hit");
+          }
+        } else {
+          hz.fuse -= dt;
+          if (hz.fuse <= 0) {
+            hz.exploded = true;
+            explosion(hz.x, hz.y, "#ff5b40", ui, true);
+          }
+        }
+      }
+    }
   }
 }
 
@@ -204,6 +519,7 @@ export function shoot(ui, reloadFn) {
       y: state.player.y + Math.sin(a) * 30,
       vx: Math.cos(a) * w.speed,
       vy: Math.sin(a) * w.speed,
+      angle: a,
       damage,
       life: 1.7,
     });
@@ -243,7 +559,7 @@ export function throwGrenade(ui) {
   if (ui) ui.updateHUD();
 }
 
-export function explosion(x, y, color = "#ff713d", ui) {
+export function explosion(x, y, color = "#ff713d", ui, hurtPlayer = false) {
   state.shake = Math.max(state.shake, 11);
   playSound("explosion");
   vibrate(40);
@@ -279,11 +595,15 @@ export function explosion(x, y, color = "#ff713d", ui) {
     state.boss.hp -= 120;
     spawnFloatingText(state.boss.x, state.boss.y - 30, "120", "#ff9e5e");
   }
+
+  if (hurtPlayer && distance({ x, y }, state.player) < 130) {
+    damagePlayer(28, ui);
+  }
 }
 
-export function spawnPickup(x, y) {
+export function spawnPickup(x, y, forcedType = null) {
   const types = ["health", "armor", "ammo", "coins", "rapid", "double", "speed"];
-  const type = types[Math.floor(Math.random() * types.length)];
+  const type = forcedType || types[Math.floor(Math.random() * types.length)];
   state.pickups.push({ x, y, type, life: 18 });
 }
 
@@ -369,7 +689,24 @@ export function updateMission(type, amount, ui) {
 }
 
 export function drawEntities(ctx) {
-  // Pickups with glowing aura & icon badge
+  // Telegraphed AoE ground warnings
+  for (const t of state.telegraphs) {
+    const pos = screenPos(t.x, t.y);
+    const prog = 1 - t.timer / t.maxTimer;
+    ctx.fillStyle = "rgba(255,59,48,0.16)";
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, t.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ff3b30";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,59,48,0.32)";
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, t.radius * prog, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Pickups
   const pickupMeta = {
     health: { color: "#82d875", icon: "+" },
     armor: { color: "#63b9e7", icon: "🛡" },
@@ -400,13 +737,11 @@ export function drawEntities(ctx) {
   }
   ctx.textBaseline = "alphabetic";
 
-  // Enemies (distinct tactical silhouettes per archetype)
+  // Enemies
   for (const e of state.enemies) {
     const pos = screenPos(e.x, e.y);
-    const ea = Math.atan2(state.player.y - e.y, state.player.x - e.x);
 
-    // Sniper laser-sight telegraph
-    if (e.type === "sniper" && e.shootTimer < 0.7 && distance(e, state.player) < 520) {
+    if (e.type === "sniper" && e.engaged && e.shootTimer < 0.7 && distance(e, state.player) < 540) {
       const pPos = screenPos(state.player.x, state.player.y);
       ctx.strokeStyle = `rgba(255,77,77,${0.35 + Math.abs(Math.sin(state.elapsed * 18)) * 0.4})`;
       ctx.lineWidth = 1.5;
@@ -416,18 +751,32 @@ export function drawEntities(ctx) {
       ctx.stroke();
     }
 
+    if (e.type === "commander") {
+      ctx.strokeStyle = "rgba(233,189,101,0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 60, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (e.type === "runner" && e.fuseTimer >= 0) {
+      ctx.strokeStyle = "#ff3b30";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 38 * (1 - e.fuseTimer / 0.55) + 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     ctx.save();
     ctx.translate(pos.x, pos.y);
-    ctx.rotate(ea);
+    ctx.rotate(e.angle);
 
-    // Ground shadow
     ctx.fillStyle = "rgba(0,0,0,0.35)";
     ctx.beginPath();
     ctx.ellipse(-2, 4, e.radius, e.radius * 0.85, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (e.type === "scout") {
-      // Sleek fast chevron
       ctx.fillStyle = "#e39b3b";
       ctx.beginPath();
       ctx.moveTo(e.radius + 3, 0);
@@ -436,26 +785,16 @@ export function drawEntities(ctx) {
       ctx.lineTo(-e.radius, e.radius * 0.85);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = "#ffd98a";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
     } else if (e.type === "heavy") {
-      // Broad-shouldered juggernaut with shield trim
       ctx.fillStyle = "#5a221d";
       ctx.fillRect(-e.radius * 0.7, -e.radius, e.radius * 1.4, e.radius * 2);
       ctx.fillStyle = "#b94a3e";
       ctx.beginPath();
       ctx.arc(0, 0, e.radius * 0.88, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#ff9e5e";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, e.radius + 1, -0.8, 0.8);
-      ctx.stroke();
       ctx.fillStyle = "#222";
       ctx.fillRect(6, -5, 16, 10);
     } else if (e.type === "sniper") {
-      // Hooded/scoped marksman
       ctx.fillStyle = "#4d2f85";
       ctx.beginPath();
       ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
@@ -466,10 +805,44 @@ export function drawEntities(ctx) {
       ctx.fill();
       ctx.fillStyle = "#1b1b1f";
       ctx.fillRect(6, -2.5, 22, 5);
-      ctx.fillStyle = "#ff4d4d";
-      ctx.fillRect(24, -1.5, 3, 3);
+    } else if (e.type === "shield") {
+      ctx.fillStyle = "#2d5a7b";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius * 0.82, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#65c9ff";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius + 3, -1.1, 1.1);
+      ctx.stroke();
+    } else if (e.type === "runner") {
+      ctx.fillStyle = "#ff5b40";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffd24d";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.type === "medic") {
+      ctx.fillStyle = "#2e6b43";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#82d875";
+      ctx.fillRect(-2.5, -7, 5, 14);
+      ctx.fillRect(-7, -2.5, 14, 5);
+    } else if (e.type === "commander") {
+      ctx.fillStyle = "#7a5318";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffcf4d";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = "#222";
+      ctx.fillRect(6, -4, 18, 8);
     } else {
-      // Standard armored soldier
       ctx.fillStyle = "#6e2a23";
       ctx.fillRect(-7, -e.radius + 1, 14, (e.radius - 1) * 2);
       ctx.fillStyle = "#d65242";
@@ -483,11 +856,11 @@ export function drawEntities(ctx) {
 
     ctx.fillStyle = "#00000099";
     ctx.fillRect(pos.x - 18, pos.y - e.radius - 12, 36, 4);
-    ctx.fillStyle = e.type === "sniper" ? "#b78cff" : e.type === "scout" ? "#ffbe55" : "#ff5b40";
+    ctx.fillStyle = e.buffed ? "#ffcf4d" : "#ff5b40";
     ctx.fillRect(pos.x - 18, pos.y - e.radius - 12, 36 * Math.max(0, e.hp / e.maxHp), 4);
   }
 
-  // Boss (multi-layered Armored Commander with rotating shield ring)
+  // Boss
   if (state.boss) {
     const b = state.boss;
     const pos = screenPos(b.x, b.y);
@@ -496,7 +869,6 @@ export function drawEntities(ctx) {
 
     ctx.save();
     ctx.translate(pos.x, pos.y);
-
     if (phase2) {
       ctx.globalAlpha = 0.25;
       ctx.fillStyle = "#ff3b30";
@@ -505,8 +877,6 @@ export function drawEntities(ctx) {
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-
-    // Rotating outer shield ring
     ctx.save();
     ctx.rotate(state.elapsed * (phase2 ? 2.2 : 1.1));
     ctx.strokeStyle = phase2 ? "#ff4d4d" : "#ffcf4d";
@@ -517,7 +887,6 @@ export function drawEntities(ctx) {
     ctx.stroke();
     ctx.restore();
 
-    // Hull & turret
     ctx.rotate(ba);
     ctx.fillStyle = phase2 ? "#7a1010" : "#5e1818";
     ctx.beginPath();
@@ -526,11 +895,9 @@ export function drawEntities(ctx) {
     ctx.strokeStyle = phase2 ? "#ff642e" : "#ffcf4d";
     ctx.lineWidth = 2.5;
     ctx.stroke();
-
     ctx.fillStyle = "#1c1c20";
     ctx.fillRect(8, -12, 28, 7);
     ctx.fillRect(8, 5, 28, 7);
-
     ctx.fillStyle = phase2 ? "#ff3b30" : "#ffcf4d";
     ctx.beginPath();
     ctx.arc(0, 0, 12, 0, Math.PI * 2);
@@ -575,32 +942,25 @@ export function drawEntities(ctx) {
   }
   ctx.globalAlpha = 1;
 
-  // Player (detailed top-down tactical operator)
+  // Player
   const pl = state.player;
   const pPos = screenPos(pl.x, pl.y);
   ctx.save();
   ctx.translate(pPos.x, pPos.y);
   ctx.rotate(pl.angle);
 
-  // Dash glow aura
   if (pl.dashTimer > 0) {
     ctx.fillStyle = "rgba(101,201,255,0.28)";
     ctx.beginPath();
     ctx.arc(-8, 0, pl.radius + 6, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  // Ground shadow
   ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.beginPath();
   ctx.ellipse(-2, 4, pl.radius, pl.radius * 0.85, 0, 0, Math.PI * 2);
   ctx.fill();
-
-  // Tactical shoulders / vest
   ctx.fillStyle = pl.invulnerable > 0 ? "#ffffff" : "#2f5732";
   ctx.fillRect(-8, -pl.radius + 1, 16, (pl.radius - 1) * 2);
-
-  // Weapon barrel & muzzle flash
   ctx.fillStyle = "#1c2224";
   ctx.fillRect(6, -3.5, 22, 7);
   ctx.fillStyle = "#6c828a";
@@ -611,8 +971,6 @@ export function drawEntities(ctx) {
     ctx.arc(30, 0, 5, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  // Helmet & visor
   ctx.fillStyle = pl.dashTimer > 0 ? "#65c9ff" : pl.invulnerable > 0 ? "#ffffff" : "#8de070";
   ctx.beginPath();
   ctx.arc(0, 0, pl.radius * 0.68, 0, Math.PI * 2);
@@ -621,7 +979,6 @@ export function drawEntities(ctx) {
   ctx.fillRect(4, -5, 5, 10);
   ctx.restore();
 
-  // Reload progress ring around player
   if (state.reloadTimer > 0 && state.weapons[state.selected]) {
     const w = state.weapons[state.selected];
     const progress = 1 - state.reloadTimer / w.reload;
@@ -632,7 +989,6 @@ export function drawEntities(ctx) {
     ctx.stroke();
   }
 
-  // Floating Damage Numbers
   ctx.font = "700 13px Orbitron";
   ctx.textAlign = "center";
   for (const ft of state.floatingTexts) {
@@ -643,7 +999,6 @@ export function drawEntities(ctx) {
   }
   ctx.globalAlpha = 1;
 
-  // Custom Crosshair & Hit-Marker (PC)
   if (!state.isTouchMode && state.running && !state.paused && !state.dead) {
     const mx = state.mouse.x;
     const my = state.mouse.y;
@@ -669,7 +1024,6 @@ export function drawEntities(ctx) {
     }
   }
 
-  // Low-HP pulsing red vignette
   if (pl.health < pl.maxHealth * 0.35 && state.running) {
     const alpha = 0.14 + Math.abs(Math.sin(state.elapsed * 4)) * 0.14;
     const grad = ctx.createRadialGradient(state.W / 2, state.H / 2, state.H * 0.25, state.W / 2, state.H / 2, state.W * 0.65);

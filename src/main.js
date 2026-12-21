@@ -1,17 +1,22 @@
 import { state, $, distance, resetWeapons, saveGame, resetProgress } from "./state.js";
 import { playSound, toggleMute } from "./audio.js";
 import { initInput } from "./input.js";
-import { drawTerrain, drawMinimap, resolveObstacleCollision, pointHitsObstacle } from "./world.js";
+import { drawTerrain, drawMinimap, resolveObstacleCollision, pointHitsObstacle, damageObstacle, clearWorld } from "./world.js";
 import {
   createPlayer,
   dash,
   spawnEnemy,
+  damageEnemy,
   killEnemy,
+  updateEnemies,
   spawnBoss,
   updateBoss,
+  updateTelegraphs,
+  updateHazards,
   shoot,
   throwGrenade,
   explosion,
+  spawnPickup,
   collectPickup,
   damagePlayer,
   newMission,
@@ -74,6 +79,7 @@ function startGame() {
 
   createPlayer();
   resetWeapons();
+  clearWorld();
 
   state.enemies = [];
   state.bullets = [];
@@ -82,6 +88,7 @@ function startGame() {
   state.particles = [];
   state.pickups = [];
   state.floatingTexts = [];
+  state.telegraphs = [];
   state.boss = null;
 
   state.wave = 1;
@@ -204,6 +211,29 @@ function update(dt) {
     state.spawnTimer = Math.max(0.35, 1.4 - state.wave * 0.08);
   }
 
+  const obstacleCallbacks = {
+    onBarrelExplode: (cx, cy) => explosion(cx, cy, "#ff713d", ui, true),
+    onSupplyDrop: (cx, cy) => {
+      const drops = ["health", "armor", "ammo", "coins"];
+      spawnPickup(cx, cy, drops[Math.floor(Math.random() * drops.length)]);
+      ui.notify("SUPPLY CRATE OPENED");
+    },
+    onCrateBreak: (cx, cy) => {
+      for (let k = 0; k < 8; k++) {
+        state.particles.push({
+          x: cx,
+          y: cy,
+          vx: (Math.random() - 0.5) * 160,
+          vy: (Math.random() - 0.5) * 160,
+          life: 0.3,
+          max: 0.3,
+          color: "#8a9a9e",
+          size: 4,
+        });
+      }
+    },
+  };
+
   // Bullets
   for (let i = state.bullets.length - 1; i >= 0; i--) {
     const b = state.bullets[i];
@@ -211,7 +241,12 @@ function update(dt) {
     b.y += b.vy * dt;
     b.life -= dt;
 
-    if (b.life <= 0 || pointHitsObstacle(b.x, b.y)) {
+    const hitObs = pointHitsObstacle(b.x, b.y);
+    if (b.life <= 0 || hitObs) {
+      if (hitObs) {
+        damageObstacle(hitObs, b.damage, obstacleCallbacks);
+        state.particles.push({ x: b.x, y: b.y, vx: 0, vy: 0, life: 0.12, max: 0.12, color: "#ffd27d", size: 5 });
+      }
       state.bullets.splice(i, 1);
       continue;
     }
@@ -220,8 +255,7 @@ function update(dt) {
     for (let j = state.enemies.length - 1; j >= 0; j--) {
       const e = state.enemies[j];
       if (distance(b, e) < e.radius + 4) {
-        e.hp -= b.damage;
-        spawnFloatingText(e.x, e.y - e.radius - 6, String(Math.round(b.damage)), "#ffd27d");
+        damageEnemy(e, b.damage, b.angle ?? null, ui);
         state.hitMarkerTimer = 0.12;
         hit = true;
         if (e.hp <= 0) {
@@ -239,9 +273,9 @@ function update(dt) {
       hit = true;
       if (state.boss.hp <= 0) {
         explosion(state.boss.x, state.boss.y, "#ffcf4d", ui);
-        state.coins += 200;
+        state.coins += state.boss.reward || 200;
         state.boss = null;
-        ui.notify("COMMANDER DEFEATED! +200 CREDITS");
+        ui.notify("COMMANDER DEFEATED! +220 CREDITS");
       }
     }
 
@@ -254,7 +288,9 @@ function update(dt) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
-    if (b.life <= 0 || pointHitsObstacle(b.x, b.y)) {
+    const hitObs = pointHitsObstacle(b.x, b.y);
+    if (b.life <= 0 || hitObs) {
+      if (hitObs) damageObstacle(hitObs, b.damage * 0.5, obstacleCallbacks);
       state.enemyBullets.splice(i, 1);
       continue;
     }
@@ -264,43 +300,23 @@ function update(dt) {
     }
   }
 
-  // Enemies
-  for (const e of state.enemies) {
-    const a = Math.atan2(p.y - e.y, p.x - e.x);
-    const d = distance(e, p);
-    if (e.type !== "sniper" || d > 260) {
-      e.x += Math.cos(a) * e.speed * dt;
-      e.y += Math.sin(a) * e.speed * dt;
-      resolveObstacleCollision(e, e.radius);
-    }
-
-    if (e.type === "sniper") {
-      e.shootTimer -= dt;
-      if (e.shootTimer <= 0 && d < 520) {
-        e.shootTimer = 2.2;
-        state.enemyBullets.push({
-          x: e.x,
-          y: e.y,
-          vx: Math.cos(a) * 460,
-          vy: Math.sin(a) * 460,
-          damage: 14,
-          life: 2.0,
-        });
-      }
-    }
-
-    if (d < e.radius + p.radius) {
-      damagePlayer(e.damage, ui);
-    }
-  }
-
+  updateEnemies(dt, ui);
   if (state.boss) updateBoss(dt, ui);
+  updateTelegraphs(dt, ui);
+  updateHazards(dt, ui);
 
-  // Grenades
+  // Grenades (bounce/stop on obstacle hit)
   for (let i = state.grenadesList.length - 1; i >= 0; i--) {
     const g = state.grenadesList[i];
-    g.x += g.vx * dt;
-    g.y += g.vy * dt;
+    const nx = g.x + g.vx * dt;
+    const ny = g.y + g.vy * dt;
+    if (pointHitsObstacle(nx, ny)) {
+      g.vx *= -0.4;
+      g.vy *= -0.4;
+    } else {
+      g.x = nx;
+      g.y = ny;
+    }
     g.vx *= 0.94;
     g.vy *= 0.94;
     g.fuse -= dt;
