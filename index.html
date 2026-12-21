@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>LAST FRONTIER | Tactical Warfare</title>
+
+<link rel="stylesheet" href="styles/main.css">
+</head>
+
+<body>
+
+<div id="game">
+<canvas id="canvas"></canvas>
+
+<div id="hud">
+
+  <div class="topbar">
+    <div class="logo">LAST<span>FRONTIER</span></div>
+    <div class="status">â— OPERATION ACTIVE</div>
+    <div class="stats">
+      <span id="clock">00:00</span>
+      <span>SECTOR 07</span>
+    </div>
+  </div>
+
+  <div class="leftHUD">
+    <div class="statbox">
+      <small>HEALTH</small>
+      <strong id="healthText">100</strong>
+      <div class="bar"><div class="fill healthFill" id="healthBar"></div></div>
+    </div>
+
+    <div class="statbox">
+      <small>ARMOR</small>
+      <strong id="armorText">100</strong>
+      <div class="bar"><div class="fill armorFill" id="armorBar"></div></div>
+    </div>
+
+    <div class="statbox">
+      <small>WAVE</small>
+      <strong id="waveText">01</strong>
+    </div>
+
+    <div class="statbox">
+      <small>CREDITS</small>
+      <strong id="coinsText">000</strong>
+    </div>
+
+    <div class="statbox">
+      <small>LEVEL <span id="levelText">1</span></small>
+      <div class="bar"><div class="fill xpFill" id="xpBar"></div></div>
+    </div>
+  </div>
+
+  <div class="rightHUD">
+    <button class="action" onclick="openShop()">ARMORY <span>[B]</span></button>
+    <button class="action" onclick="openPowerups()">POWERUPS <span>[P]</span></button>
+    <button class="action" onclick="throwGrenade()">GRENADE <span>[G]</span></button>
+    <button class="action" onclick="togglePause()">PAUSE <span>[ESC]</span></button>
+    <button class="action" id="muteBtn" onclick="toggleMute()">SOUND <span>ON</span></button>
+  </div>
+
+  <div class="bossUI" id="bossUI">
+    <strong>â˜  ARMORED COMMANDER â˜ </strong>
+    <div class="bar"><div class="fill bossFill" id="bossBar"></div></div>
+  </div>
+
+  <div class="alert" id="alert">
+    <small>HOSTILE FORCES DETECTED</small>
+    <span id="alertText">WAVE 01</span>
+  </div>
+
+  <div class="objective">
+    <small>ACTIVE CONTRACT</small>
+    <strong id="missionName">ELIMINATE HOSTILES</strong>
+    <p id="missionProgress">0 / 10</p>
+  </div>
+
+  <div class="powerHUD" id="powerHUD"></div>
+
+  <div class="weaponHUD" onclick="cycleWeapon()" style="pointer-events:auto;cursor:pointer" title="Click or scroll to switch weapon">
+    <small>ACTIVE LOADOUT</small>
+    <h2 id="weaponName">M4A1 ASSAULT</h2>
+    <div class="ammo" id="ammo">30 <span>/ 150</span></div>
+    <div class="slots" id="slots"></div>
+  </div>
+
+  <div class="controls">
+    WASD â€” MOVE<br>
+    MOUSE â€” AIM<br>
+    LEFT CLICK â€” FIRE<br>
+    R â€” RELOAD<br>
+    1-5 â€” WEAPONS
+  </div>
+
+  <div class="minimap">
+    <canvas id="map" width="145" height="145"></canvas>
+  </div>
+
+</div>
+
+<div id="mobile">
+  <div class="joystick" id="joystick">
+    <div class="stick" id="stick"></div>
+  </div>
+  <div class="aimJoystick" id="aimJoystick">
+    <div class="aimStick" id="aimStick"></div>
+  </div>
+  <div class="mobileActions">
+    <button class="mobileBtn dashBtn" id="mobileDash" onclick="dash()">DASH</button>
+    <button class="mobileBtn" id="mobileReload" onclick="reload()">RLD</button>
+    <button class="mobileBtn" id="mobileGrenade" onclick="throwGrenade()">GRN</button>
+    <button class="mobileBtn" id="mobileWeapon" onclick="cycleWeapon()">WPN</button>
+  </div>
+  <button class="fireButton" id="fireButton">FIRE</button>
+</div>
+
+<div class="notification" id="notification"></div>
+
+<!-- START SCREEN -->
+
+<div class="overlay" id="startScreen">
+  <div class="panel">
+    <div class="eyebrow">CLASSIFIED OPERATIONS // 2049</div>
+    <h1>OPERATION:<br><span style="color:var(--orange)">LAST FRONTIER</span></h1>
+    <p>
+      The last territories have fallen. Hostile forces control
+      the battlefield. Survive endless waves, collect supplies,
+      upgrade your arsenal and defeat enemy commanders.
+    </p>
+
+    <div class="menuGrid">
+      <div class="card">
+        <h3>01 // ENDLESS WAR</h3>
+        <p>Fight increasingly difficult enemy waves.</p>
+      </div>
+      <div class="card">
+        <h3>02 // BOSS PROTOCOL</h3>
+        <p>Fight powerful commanders every five waves.</p>
+      </div>
+      <div class="card">
+        <h3>03 // TACTICAL ARMORY</h3>
+        <p>Unlock weapons and powerful upgrades.</p>
+      </div>
+      <div class="card">
+        <h3>04 // POWER SYSTEM</h3>
+        <p>Collect rare battlefield power-ups.</p>
+      </div>
+    </div>
+
+    <button class="primary" onclick="startGame()">DEPLOY INTO BATTLE â†’</button>
+    <br>
+    <button class="secondary" onclick="resetProgress()">RESET SAVE DATA</button>
+  </div>
+</div>
+
+<!-- SHOP -->
+
+<div class="overlay hidden" id="shopScreen">
+  <div class="panel">
+    <button class="close" onclick="closeShop()">CLOSE Ã—</button>
+    <div class="eyebrow">TACTICAL PROCUREMENT</div>
+    <h1>ARMORY</h1>
+    <p>AVAILABLE CREDITS: <b id="shopCoins">0</b></p>
+    <div class="shopGrid" id="shopGrid"></div>
+  </div>
+</div>
+
+<!-- POWERUPS -->
+
+<div class="overlay hidden" id="powerScreen">
+  <div class="panel">
+    <button class="close" onclick="closePowerups()">CLOSE Ã—</button>
+    <div class="eyebrow">ADVANCED FIELD TECHNOLOGY</div>
+    <h1>POWER SYSTEM</h1>
+    <p>Collect these items during combat. Effects activate automatically.</p>
+    <div class="powerGrid">
+      <div class="powerCard">
+        <div class="icon">â¤ï¸</div>
+        <h3>MEDICAL BOOST</h3>
+        <p>Restores 45 health.</p>
+      </div>
+      <div class="powerCard">
+        <div class="icon">âš¡</div>
+        <h3>OVERDRIVE</h3>
+        <p>Rapid fire for 12 seconds.</p>
+      </div>
+      <div class="powerCard">
+        <div class="icon">ðŸ”¥</div>
+        <h3>DOUBLE DAMAGE</h3>
+        <p>Deal double damage for 12 seconds.</p>
+      </div>
+      <div class="powerCard">
+        <div class="icon">ðŸ›¡ï¸</div>
+        <h3>ENERGY SHIELD</h3>
+        <p>Temporary damage immunity.</p>
+      </div>
+      <div class="powerCard">
+        <div class="icon">ðŸ’£</div>
+        <h3>MEGA BLAST</h3>
+        <p>Damages every nearby enemy.</p>
+      </div>
+      <div class="powerCard">
+        <div class="icon">ðŸ§²</div>
+        <h3>COIN MAGNET</h3>
+        <p>Attracts nearby credits.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAUSE -->
+
+<div class="overlay hidden" id="pauseScreen">
+  <div class="panel">
+    <div class="eyebrow">OPERATION SUSPENDED</div>
+    <h1>PAUSED</h1>
+    <p>Your progress has been preserved.</p>
+    <button class="primary" onclick="togglePause()">RESUME</button>
+    <br>
+    <button class="secondary" id="aimModeBtn" onclick="toggleAimMode()">MOBILE AIM: AUTO</button>
+    <br>
+    <button class="secondary" onclick="saveGame();location.reload()">SAVE & EXIT</button>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+
+<div class="overlay hidden" id="gameOver">
+  <div class="panel">
+    <div class="eyebrow">MISSION TERMINATED</div>
+    <h1 style="color:var(--orange)">SOLDIER DOWN</h1>
+    <p id="finalStats"></p>
+    <button class="primary" onclick="startGame()">REDEPLOY</button>
+    <br>
+    <button class="secondary" onclick="location.reload()">MAIN MENU</button>
+  </div>
+</div>
+
+</div>
+
+<script type="module" src="src/main.js"></script>
+
+</body>
+</html>

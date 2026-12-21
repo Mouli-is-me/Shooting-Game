@@ -1,0 +1,682 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+:root {
+  --orange:#ff642e;
+  --gold:#e9bd65;
+  --green:#a2cf83;
+  --blue:#65c9ff;
+  --bg:#080d0e;
+  --panel:#111a1c;
+  --border:#ffffff24;
+}
+
+*{box-sizing:border-box}
+
+html,body{
+  margin:0;
+  overflow:hidden;
+  background:var(--bg);
+  color:white;
+  font-family:Rajdhani,sans-serif;
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:none;
+  overscroll-behavior:none;
+}
+
+button{
+  font-family:Orbitron,sans-serif;
+  cursor:pointer;
+  color:white;
+}
+
+#game{
+  position:relative;
+  width:100vw;
+  height:100dvh;
+  overflow:hidden;
+  background:#263528;
+}
+
+canvas{
+  display:block;
+  width:100%;
+  height:100%;
+  touch-action:none;
+}
+
+#hud{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+
+.topbar{
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  height:70px;
+  padding:12px 24px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:linear-gradient(#050909eF,transparent);
+}
+
+.logo{
+  font:900 19px Orbitron;
+  letter-spacing:3px;
+}
+
+.logo span{color:var(--orange)}
+
+.status{
+  font:11px Orbitron;
+  color:#9fd78c;
+  letter-spacing:2px;
+}
+
+.stats{
+  display:flex;
+  gap:20px;
+  font:12px Orbitron;
+  color:#ddd;
+}
+
+.leftHUD{
+  position:absolute;
+  top:85px;
+  left:20px;
+  display:grid;
+  gap:8px;
+}
+
+.statbox{
+  width:145px;
+  padding:10px 13px;
+  background:#07100ff0;
+  border:1px solid var(--border);
+  border-left:3px solid var(--green);
+}
+
+.statbox small{
+  color:#9ba5a0;
+  font:10px Orbitron;
+  letter-spacing:1px;
+}
+
+.statbox strong{
+  display:block;
+  font:700 23px Orbitron;
+  margin-top:4px;
+}
+
+.bar{
+  height:5px;
+  background:#333;
+  margin-top:7px;
+  overflow:hidden;
+}
+
+.fill{
+  height:100%;
+  width:100%;
+  transition:width .15s;
+}
+
+.healthFill{background:#82d875}
+.armorFill{background:#63b9e7}
+.xpFill{background:#d4a8ff}
+
+.rightHUD{
+  position:absolute;
+  top:90px;
+  right:20px;
+  display:grid;
+  gap:8px;
+  pointer-events:auto;
+}
+
+.action{
+  width:145px;
+  text-align:left;
+  padding:12px;
+  background:#081110ed;
+  border:1px solid var(--border);
+  border-left:3px solid var(--gold);
+  font-size:10px;
+  transition:.2s;
+}
+
+.action:hover{
+  background:#394138;
+  border-color:var(--orange);
+  transform:translateX(-3px);
+}
+
+.action span{float:right;color:var(--orange)}
+
+.weaponHUD{
+  position:absolute;
+  bottom:20px;
+  left:20px;
+  padding:13px 18px;
+  min-width:210px;
+  background:#07100ff2;
+  border-left:3px solid var(--orange);
+}
+
+.weaponHUD small{
+  color:#aaa;
+  font:10px Orbitron;
+}
+
+.weaponHUD h2{
+  font:700 17px Orbitron;
+  margin:6px 0;
+}
+
+.ammo{
+  font:700 26px Orbitron;
+}
+
+.ammo span{
+  color:#999;
+  font-size:14px;
+}
+
+.slots{
+  display:flex;
+  gap:5px;
+  margin-top:8px;
+}
+
+.slot{
+  padding:5px 9px;
+  border:1px solid #ffffff30;
+  color:#999;
+  font:10px Orbitron;
+}
+
+.slot.active{
+  border-color:var(--orange);
+  color:white;
+  background:#ff642e22;
+}
+
+.controls{
+  position:absolute;
+  bottom:22px;
+  right:185px;
+  text-align:right;
+  font:10px Orbitron;
+  line-height:1.9;
+  color:#bbc0ba;
+}
+
+.minimap{
+  position:absolute;
+  right:20px;
+  bottom:20px;
+  width:145px;
+  height:145px;
+  border:2px solid #a4aa7c;
+  background:#101c17;
+}
+
+#map{
+  width:100%;
+  height:100%;
+}
+
+.objective{
+  position:absolute;
+  left:20px;
+  bottom:175px;
+  width:210px;
+  padding:12px;
+  background:#07100ff0;
+  border-left:3px solid var(--gold);
+}
+
+.objective small{
+  color:var(--gold);
+  font:10px Orbitron;
+}
+
+.objective strong{
+  display:block;
+  font:13px Orbitron;
+  margin:8px 0;
+}
+
+.objective p{
+  color:#aaa;
+  margin:0;
+}
+
+.bossUI{
+  position:absolute;
+  top:85px;
+  left:50%;
+  transform:translateX(-50%);
+  width:min(400px,60%);
+  display:none;
+  text-align:center;
+}
+
+.bossUI strong{
+  color:var(--orange);
+  font:11px Orbitron;
+}
+
+.bossUI .bar{
+  height:10px;
+  border:1px solid white;
+}
+
+.bossFill{
+  background:linear-gradient(90deg,#9d1b16,#ff672b);
+}
+
+.alert{
+  position:absolute;
+  top:23%;
+  left:50%;
+  transform:translateX(-50%);
+  font:900 28px Orbitron;
+  text-align:center;
+  color:white;
+  text-shadow:0 0 20px var(--orange);
+  opacity:0;
+  transition:.3s;
+}
+
+.alert.show{opacity:1}
+
+.alert small{
+  display:block;
+  font-size:10px;
+  letter-spacing:4px;
+  color:var(--orange);
+}
+
+.powerHUD{
+  position:absolute;
+  top:48%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  font:13px Orbitron;
+  color:#fff;
+  text-shadow:0 0 15px var(--blue);
+  opacity:0;
+  transition:.2s;
+}
+
+.powerHUD.show{opacity:1}
+
+.notification{
+  position:absolute;
+  top:36%;
+  left:50%;
+  transform:translateX(-50%);
+  padding:14px 25px;
+  background:#07100ff5;
+  border:1px solid var(--gold);
+  color:var(--gold);
+  font:12px Orbitron;
+  opacity:0;
+  transition:.2s;
+  pointer-events:none;
+  z-index:30;
+}
+
+.notification.show{opacity:1}
+
+/* MENUS */
+
+.overlay{
+  position:absolute;
+  inset:0;
+  z-index:20;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#030809ed;
+  backdrop-filter:blur(12px);
+}
+
+.hidden{display:none!important}
+
+.panel{
+  width:min(850px,94%);
+  max-height:90%;
+  overflow:auto;
+  padding:30px;
+  background:linear-gradient(145deg,#1b2929,#0b1113);
+  border:1px solid #737e62;
+  box-shadow:0 20px 100px #000;
+}
+
+.eyebrow{
+  font:11px Orbitron;
+  letter-spacing:4px;
+  color:var(--orange);
+}
+
+.panel h1{
+  font:900 clamp(28px,5vw,52px) Orbitron;
+  margin:13px 0;
+}
+
+.panel p{
+  color:#aeb8b3;
+  font-size:17px;
+}
+
+.primary{
+  padding:15px 24px;
+  background:var(--orange);
+  border:0;
+  margin-top:20px;
+  font-size:11px;
+  letter-spacing:2px;
+}
+
+.primary:hover{background:#ff8257}
+
+.secondary{
+  padding:13px 20px;
+  background:transparent;
+  border:1px solid #ffffff55;
+  margin-top:15px;
+}
+
+.close{
+  float:right;
+  padding:9px 13px;
+  background:transparent;
+  border:1px solid #ffffff50;
+}
+
+.menuGrid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px;
+  margin-top:22px;
+}
+
+.card{
+  padding:17px;
+  background:#ffffff08;
+  border:1px solid #ffffff20;
+}
+
+.card h3{
+  font:13px Orbitron;
+}
+
+.card p{
+  font-size:14px;
+  margin-bottom:0;
+}
+
+.shopGrid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+  margin-top:20px;
+}
+
+.shopCard{
+  position:relative;
+  padding:15px;
+  min-width:0;
+  background:linear-gradient(145deg,#263534,#111819);
+  border:1px solid #ffffff25;
+  overflow:hidden;
+  transition:.2s;
+}
+
+.shopCard:hover{
+  transform:translateY(-4px);
+  border-color:var(--gold);
+}
+
+.shopIcon{
+  height:90px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:48px;
+  background:radial-gradient(circle,#ffffff17,transparent 70%);
+  margin-bottom:10px;
+  text-shadow:0 0 20px var(--orange);
+}
+
+.shopCard h3{
+  font:12px Orbitron;
+}
+
+.shopCard p{
+  min-height:38px;
+  font-size:13px;
+}
+
+.price{
+  color:var(--gold);
+  font:12px Orbitron;
+  margin:10px 0;
+}
+
+.shopCard button{
+  width:100%;
+  padding:11px 5px;
+  background:#66774b;
+  border:0;
+  font-size:9px;
+}
+
+.shopCard button:disabled{
+  opacity:.4;
+  cursor:default;
+}
+
+.powerGrid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+}
+
+.powerCard{
+  text-align:center;
+  padding:15px;
+  background:#ffffff09;
+  border:1px solid #ffffff22;
+}
+
+.powerCard .icon{
+  font-size:35px;
+}
+
+.powerCard h3{
+  font:11px Orbitron;
+}
+
+.powerCard p{
+  font-size:12px;
+}
+
+#mobile{
+  display:none;
+  position:absolute;
+  inset:0;
+  z-index:8;
+  pointer-events:none;
+}
+
+.joystick{
+  position:absolute;
+  left:20px;
+  bottom:125px;
+  width:115px;
+  height:115px;
+  border:2px solid #ffffff60;
+  border-radius:50%;
+  background:#ffffff18;
+  pointer-events:auto;
+  touch-action:none;
+}
+
+.stick{
+  position:absolute;
+  top:36px;
+  left:36px;
+  width:39px;
+  height:39px;
+  border-radius:50%;
+  background:#ff642ecc;
+}
+
+.fireButton{
+  position:absolute;
+  right:22px;
+  bottom:145px;
+  width:75px;
+  height:75px;
+  border-radius:50%;
+  background:#ff642e;
+  border:2px solid white;
+  pointer-events:auto;
+  touch-action:none;
+  font:700 12px Orbitron;
+  box-shadow:0 4px 18px #ff642e66;
+}
+
+.mobileActions{
+  position:absolute;
+  right:18px;
+  bottom:232px;
+  display:flex;
+  gap:8px;
+  pointer-events:auto;
+}
+
+.mobileBtn{
+  width:46px;
+  height:46px;
+  border-radius:50%;
+  background:#0b1414e6;
+  border:1px solid #ffffff55;
+  color:white;
+  font:700 10px Orbitron;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  touch-action:none;
+}
+
+.mobileBtn:active,.fireButton:active{
+  transform:scale(0.92);
+}
+
+body.touch-mode #mobile{display:block}
+body.touch-mode .controls{display:none}
+
+@media(max-height:500px) and (pointer:coarse){
+  .topbar{height:44px;padding:6px 12px}
+  .leftHUD{top:50px;left:8px;gap:4px}
+  .statbox{width:95px;padding:5px 7px}
+  .statbox strong{font-size:14px}
+  .rightHUD{top:50px;right:8px;gap:4px}
+  .action{width:102px;padding:6px 8px;font-size:8px}
+  .joystick{bottom:20px;left:16px;width:96px;height:96px}
+  .stick{top:27px;left:27px;width:38px;height:38px}
+  .fireButton{bottom:22px;right:18px;width:66px;height:66px}
+  .mobileActions{bottom:98px;right:16px}
+  .minimap{display:none}
+  .objective{display:none}
+  .weaponHUD{left:125px;bottom:12px;min-width:130px;padding:7px}
+}
+
+@media(max-width:700px){
+  .topbar{padding:10px;height:58px}
+  .logo{font-size:12px}
+  .status{font-size:8px}
+  .stats{font-size:8px;gap:7px}
+  .leftHUD{top:65px;left:8px;gap:5px}
+  .statbox{width:105px;padding:7px}
+  .statbox strong{font-size:16px}
+  .statbox small{font-size:8px}
+  .rightHUD{top:65px;right:8px;gap:5px}
+  .action{width:112px;padding:9px;font-size:8px}
+  .weaponHUD{left:8px;bottom:8px;min-width:145px;padding:9px}
+  .weaponHUD h2{font-size:12px}
+  .ammo{font-size:19px}
+  .controls{display:none}
+  .minimap{width:90px;height:90px;right:8px;bottom:105px}
+  .objective{left:8px;bottom:105px;width:150px;padding:8px}
+  .objective strong{font-size:10px}
+  .objective p{font-size:11px}
+  #mobile{display:block}
+  .shopGrid{grid-template-columns:repeat(2,1fr)}
+  .powerGrid{grid-template-columns:repeat(2,1fr)}
+  .panel{padding:18px}
+  .menuGrid{grid-template-columns:1fr}
+}
+
+/* =========================================
+   MODULAR UPGRADES: TWIN-STICK & DASH
+========================================= */
+
+.aimJoystick{
+  display:none;
+  position:absolute;
+  right:20px;
+  bottom:125px;
+  width:115px;
+  height:115px;
+  border:2px solid #ff642e88;
+  border-radius:50%;
+  background:#ff642e18;
+  pointer-events:auto;
+  touch-action:none;
+}
+
+.aimStick{
+  position:absolute;
+  top:36px;
+  left:36px;
+  width:39px;
+  height:39px;
+  border-radius:50%;
+  background:#ff642ecc;
+}
+
+body.twin-stick #aimJoystick{
+  display:block;
+}
+
+body.twin-stick #fireButton{
+  display:none;
+}
+
+body.twin-stick .mobileActions{
+  bottom:250px;
+}
+
+.mobileBtn.dashBtn{
+  border-color:var(--blue);
+  color:var(--blue);
+}
+
+.mobileBtn.cooldown{
+  opacity:0.45;
+}
+
+@media(max-height:500px) and (pointer:coarse){
+  .aimJoystick{bottom:20px;right:16px;width:96px;height:96px}
+  .aimStick{top:27px;left:27px;width:38px;height:38px}
+  body.twin-stick .mobileActions{bottom:124px;right:16px}
+}
