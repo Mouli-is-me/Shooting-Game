@@ -89,6 +89,9 @@ function startGame() {
   state.pickups = [];
   state.floatingTexts = [];
   state.telegraphs = [];
+  state.damageIndicators = [];
+  state.recoilOffset = 0;
+  state.runStats = { shotsFired: 0, shotsHit: 0, crits: 0, damageDealt: 0 };
   state.boss = null;
 
   state.wave = 1;
@@ -152,6 +155,11 @@ function update(dt) {
   }
 
   state.hitMarkerTimer = Math.max(0, state.hitMarkerTimer - dt);
+  state.recoilOffset = Math.max(0, state.recoilOffset - dt * 32);
+  for (let i = state.damageIndicators.length - 1; i >= 0; i--) {
+    state.damageIndicators[i].life -= dt;
+    if (state.damageIndicators[i].life <= 0) state.damageIndicators.splice(i, 1);
+  }
   if (state.comboTimer > 0) {
     state.comboTimer -= dt;
     if (state.comboTimer <= 0) state.combo = 0;
@@ -237,6 +245,8 @@ function update(dt) {
   // Bullets
   for (let i = state.bullets.length - 1; i >= 0; i--) {
     const b = state.bullets[i];
+    b.prevX = b.x;
+    b.prevY = b.y;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
@@ -255,7 +265,8 @@ function update(dt) {
     for (let j = state.enemies.length - 1; j >= 0; j--) {
       const e = state.enemies[j];
       if (distance(b, e) < e.radius + 4) {
-        damageEnemy(e, b.damage, b.angle ?? null, ui);
+        damageEnemy(e, b.damage, b.angle ?? null, ui, b.isCrit);
+        state.runStats.shotsHit++;
         state.hitMarkerTimer = 0.12;
         hit = true;
         if (e.hp <= 0) {
@@ -267,8 +278,12 @@ function update(dt) {
     }
 
     if (!hit && state.boss && distance(b, state.boss) < state.boss.radius + 4) {
-      state.boss.hp -= b.damage;
-      spawnFloatingText(state.boss.x, state.boss.y - state.boss.radius - 8, String(Math.round(b.damage)), "#ffcf4d");
+      const dmg = b.isCrit ? b.damage * 1.75 : b.damage;
+      if (b.isCrit) state.runStats.crits++;
+      state.runStats.shotsHit++;
+      state.runStats.damageDealt += dmg;
+      state.boss.hp -= dmg;
+      spawnFloatingText(state.boss.x, state.boss.y - state.boss.radius - 8, b.isCrit ? `CRIT ${Math.round(dmg)}!` : String(Math.round(dmg)), "#ffcf4d");
       state.hitMarkerTimer = 0.12;
       hit = true;
       if (state.boss.hp <= 0) {
@@ -295,7 +310,7 @@ function update(dt) {
       continue;
     }
     if (distance(b, p) < p.radius + 4) {
-      damagePlayer(b.damage, ui);
+      damagePlayer(b.damage, ui, b.x, b.y);
       state.enemyBullets.splice(i, 1);
     }
   }

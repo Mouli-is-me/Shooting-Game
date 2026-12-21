@@ -91,7 +91,9 @@ export function renderShop() {
     { name: "M249 LMG", icon: "🔥", cat: "cat-weapon", badge: "WEAPON", desc: "Unlock LMG", price: 300, owned: state.owned[4], action: () => { state.owned[4] = true; state.weapons[4].unlocked = true; } },
     { name: "TACTICAL SCOPE", icon: "🔭", cat: "cat-attach", badge: "ATTACH", desc: "-35% Bullet Spread", price: 120, owned: state.attachments.scope, action: () => { state.attachments.scope = true; } },
     { name: "EXTENDED MAG", icon: "📦", cat: "cat-attach", badge: "ATTACH", desc: "+35% Mag Capacity", price: 150, owned: state.attachments.extended, action: () => { state.attachments.extended = true; state.weapons.forEach((w) => { w.mag = Math.ceil(w.mag * 1.35); w.ammo = w.mag; }); } },
-    { name: "SILENCER", icon: "🔇", cat: "cat-attach", badge: "ATTACH", desc: "Reduced Recoil", price: 110, owned: state.attachments.silencer, action: () => { state.attachments.silencer = true; } },
+    { name: "SILENCER", icon: "🔇", cat: "cat-attach", badge: "ATTACH", desc: "Reduced Noise & Recoil", price: 110, owned: state.attachments.silencer, action: () => { state.attachments.silencer = true; } },
+    { name: "TACTICAL GRIP", icon: "🔧", cat: "cat-attach", badge: "ATTACH", desc: "-40% Weapon Recoil", price: 100, owned: state.attachments.grip, action: () => { state.attachments.grip = true; } },
+    { name: "LASER SIGHT", icon: "🔴", cat: "cat-attach", badge: "ATTACH", desc: "+25% Hip-Fire Accuracy", price: 130, owned: state.attachments.laser, action: () => { state.attachments.laser = true; } },
   ];
 
   window.__shopItems = items;
@@ -188,7 +190,8 @@ export function endGame() {
   state.running = false;
   saveGame();
 
+  const acc = state.runStats.shotsFired > 0 ? Math.round((state.runStats.shotsHit / state.runStats.shotsFired) * 100) : 0;
   $("finalStats").textContent =
-    `WAVE: ${state.wave} | ELIMINATIONS: ${state.kills} | CREDITS: ${state.coins} | BEST WAVE: ${state.bestWave} | LEVEL: ${state.level}`;
+    `WAVE: ${state.wave} | KILLS: ${state.kills} | ACCURACY: ${acc}% | CRITS: ${state.runStats.crits} | DMG: ${Math.round(state.runStats.damageDealt)} | BEST: ${state.bestWave}`;
   $("gameOver").classList.remove("hidden");
 }

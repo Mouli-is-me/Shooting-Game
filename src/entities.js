@@ -135,20 +135,28 @@ export function spawnEnemy(forceType = null, sx = null, sy = null) {
   });
 }
 
-export function damageEnemy(e, rawDamage, bulletAngle, ui) {
+export function damageEnemy(e, rawDamage, bulletAngle, ui, isCrit = false) {
   let dmg = rawDamage;
+  let blocked = false;
   if (e.type === "shield" && bulletAngle !== null) {
-    // Check if bullet hits the front of the shield
     const incomingAngle = bulletAngle + Math.PI;
-    let diff = Math.abs(((incomingAngle - e.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const diff = Math.abs(((incomingAngle - e.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     if (diff < 1.15) {
       dmg *= 0.25;
+      blocked = true;
       spawnFloatingText(e.x, e.y - e.radius - 16, "SHIELD", "#65c9ff");
     }
   }
+  if (!blocked && isCrit) {
+    dmg *= 1.75;
+    state.runStats.crits++;
+    spawnFloatingText(e.x, e.y - e.radius - 18, `CRIT ${Math.round(dmg)}!`, "#ffcf4d");
+  } else {
+    spawnFloatingText(e.x, e.y - e.radius - 6, String(Math.round(dmg)), "#ffd27d");
+  }
+  state.runStats.damageDealt += dmg;
   e.hp -= dmg;
   e.engaged = true;
-  spawnFloatingText(e.x, e.y - e.radius - 6, String(Math.round(dmg)), "#ffd27d");
   return dmg;
 }
 
@@ -328,7 +336,7 @@ export function updateEnemies(dt, ui) {
     }
 
     if (e.damage > 0 && d < e.radius + p.radius) {
-      damagePlayer(e.damage, ui);
+      damagePlayer(e.damage, ui, e.x, e.y);
     }
   }
 }
@@ -425,7 +433,7 @@ export function updateBoss(dt, ui) {
   }
 
   if (distance(b, state.player) < b.radius + state.player.radius) {
-    damagePlayer(20, ui);
+    damagePlayer(20, ui, b.x, b.y);
   }
 }
 
@@ -451,7 +459,7 @@ export function updateTelegraphs(dt, ui) {
         });
       }
       if (distance(t, state.player) < t.radius + state.player.radius * 0.5) {
-        damagePlayer(t.damage, ui);
+        damagePlayer(t.damage, ui, t.x, t.y);
       }
       state.telegraphs.splice(i, 1);
     }
@@ -468,7 +476,7 @@ export function updateHazards(dt, ui) {
         hz.tickTimer = Math.max(0, hz.tickTimer - dt);
         if (hz.tickTimer <= 0 && distance(hz, p) < hz.radius + p.radius * 0.5) {
           hz.tickTimer = 0.65;
-          damagePlayer(8, ui);
+          damagePlayer(8, ui, hz.x, hz.y);
           spawnFloatingText(p.x, p.y - 24, "SHOCK", "#65c9ff");
         }
       } else {
@@ -511,16 +519,27 @@ export function shoot(ui, reloadFn) {
 
   let spread = w.spread;
   if (state.attachments.scope) spread *= 0.65;
+  if (state.attachments.laser) spread *= 0.75;
+
+  const recoilGain = (w.recoil || 4) * (state.attachments.grip ? 0.6 : 1);
+  state.recoilOffset = Math.min(22, state.recoilOffset + recoilGain);
+  state.runStats.shotsFired++;
 
   for (let i = 0; i < w.pellets; i++) {
     const a = state.player.angle + rand(-spread, spread);
+    const sx = state.player.x + Math.cos(a) * 30;
+    const sy = state.player.y + Math.sin(a) * 30;
+    const isCrit = Math.random() < (w.crit || 0.1);
     state.bullets.push({
-      x: state.player.x + Math.cos(a) * 30,
-      y: state.player.y + Math.sin(a) * 30,
+      x: sx,
+      y: sy,
+      prevX: sx,
+      prevY: sy,
       vx: Math.cos(a) * w.speed,
       vy: Math.sin(a) * w.speed,
       angle: a,
       damage,
+      isCrit,
       life: 1.7,
     });
   }
@@ -597,7 +616,7 @@ export function explosion(x, y, color = "#ff713d", ui, hurtPlayer = false) {
   }
 
   if (hurtPlayer && distance({ x, y }, state.player) < 130) {
-    damagePlayer(28, ui);
+    damagePlayer(28, ui, x, y);
   }
 }
 
@@ -646,13 +665,21 @@ export function gainXP(amount, ui) {
   }
 }
 
-export function damagePlayer(amount, ui) {
+export function damagePlayer(amount, ui, srcX = null, srcY = null) {
   const p = state.player;
   if (p.invulnerable > 0 || state.dead) return;
   p.invulnerable = 0.35;
   state.shake = Math.max(state.shake, 7);
   playSound("hit");
   vibrate(25);
+
+  if (srcX !== null && srcY !== null) {
+    state.damageIndicators.push({
+      angle: Math.atan2(srcY - p.y, srcX - p.x),
+      life: 0.45,
+      max: 0.45,
+    });
+  }
 
   if (p.armor > 0) {
     const absorb = Math.min(p.armor, amount * 0.7);
@@ -905,12 +932,19 @@ export function drawEntities(ctx) {
     ctx.restore();
   }
 
-  // Bullets
-  ctx.fillStyle = "#ffd27d";
+  // Bullet tracers
   for (const b of state.bullets) {
     const pos = screenPos(b.x, b.y);
+    const prev = screenPos(b.prevX ?? b.x, b.prevY ?? b.y);
+    ctx.strokeStyle = b.isCrit ? "#ffcf4d" : "#ffd27dcc";
+    ctx.lineWidth = b.isCrit ? 3 : 2;
     ctx.beginPath();
-    ctx.arc(pos.x, pos.y, 3.5, 0, Math.PI * 2);
+    ctx.moveTo(prev.x, prev.y);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+    ctx.fillStyle = b.isCrit ? "#ffffff" : "#ffd27d";
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, b.isCrit ? 4 : 3, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -979,6 +1013,28 @@ export function drawEntities(ctx) {
   ctx.fillRect(4, -5, 5, 10);
   ctx.restore();
 
+  // Laser Sight attachment beam
+  if (state.attachments.laser && state.running && !state.dead) {
+    ctx.strokeStyle = "rgba(255, 60, 60, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(pPos.x + Math.cos(pl.angle) * 26, pPos.y + Math.sin(pl.angle) * 26);
+    ctx.lineTo(pPos.x + Math.cos(pl.angle) * 260, pPos.y + Math.sin(pl.angle) * 260);
+    ctx.stroke();
+  }
+
+  // Directional damage arcs around player
+  for (const di of state.damageIndicators) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, di.life / di.max);
+    ctx.strokeStyle = "#ff3b30";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(pPos.x, pPos.y, pl.radius + 15, di.angle - 0.45, di.angle + 0.45);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   if (state.reloadTimer > 0 && state.weapons[state.selected]) {
     const w = state.weapons[state.selected];
     const progress = 1 - state.reloadTimer / w.reload;
@@ -1002,7 +1058,7 @@ export function drawEntities(ctx) {
   if (!state.isTouchMode && state.running && !state.paused && !state.dead) {
     const mx = state.mouse.x;
     const my = state.mouse.y;
-    const gap = 6 + (state.shootTimer > 0 ? 5 : 0);
+    const gap = 6 + state.recoilOffset;
     ctx.strokeStyle = "#ffffffcc";
     ctx.lineWidth = 1.5;
     ctx.beginPath();

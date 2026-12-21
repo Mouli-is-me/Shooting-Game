@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -17,7 +17,7 @@
 
   <div class="topbar">
     <div class="logo">LAST<span>FRONTIER</span></div>
-    <div class="status">â— OPERATION ACTIVE</div>
+    <div class="status">● OPERATION ACTIVE</div>
     <div class="stats">
       <span id="clock">00:00</span>
       <span>SECTOR 07</span>
@@ -62,7 +62,7 @@
   </div>
 
   <div class="bossUI" id="bossUI">
-    <strong>â˜  ARMORED COMMANDER â˜ </strong>
+    <strong>☠ ARMORED COMMANDER ☠</strong>
     <div class="bar"><div class="fill bossFill" id="bossBar"></div></div>
   </div>
 
@@ -87,11 +87,12 @@
   </div>
 
   <div class="controls">
-    WASD â€” MOVE<br>
-    MOUSE â€” AIM<br>
-    LEFT CLICK â€” FIRE<br>
-    R â€” RELOAD<br>
-    1-5 â€” WEAPONS
+    WASD — MOVE<br>
+    MOUSE — AIM<br>
+    LEFT CLICK — FIRE<br>
+    SPACE — DASH<br>
+    R — RELOAD<br>
+    1-5 — WEAPONS
   </div>
 
   <div class="minimap">
@@ -149,7 +150,7 @@
       </div>
     </div>
 
-    <button class="primary" onclick="startGame()">DEPLOY INTO BATTLE â†’</button>
+    <button class="primary" onclick="startGame()">DEPLOY INTO BATTLE →</button>
     <br>
     <button class="secondary" onclick="resetProgress()">RESET SAVE DATA</button>
   </div>
@@ -159,7 +160,7 @@
 
 <div class="overlay hidden" id="shopScreen">
   <div class="panel">
-    <button class="close" onclick="closeShop()">CLOSE Ã—</button>
+    <button class="close" onclick="closeShop()">CLOSE ×</button>
     <div class="eyebrow">TACTICAL PROCUREMENT</div>
     <h1>ARMORY</h1>
     <p>AVAILABLE CREDITS: <b id="shopCoins">0</b></p>
@@ -171,42 +172,11 @@
 
 <div class="overlay hidden" id="powerScreen">
   <div class="panel">
-    <button class="close" onclick="closePowerups()">CLOSE Ã—</button>
+    <button class="close" onclick="closePowerups()">CLOSE ×</button>
     <div class="eyebrow">ADVANCED FIELD TECHNOLOGY</div>
     <h1>POWER SYSTEM</h1>
     <p>Collect these items during combat. Effects activate automatically.</p>
-    <div class="powerGrid">
-      <div class="powerCard">
-        <div class="icon">â¤ï¸</div>
-        <h3>MEDICAL BOOST</h3>
-        <p>Restores 45 health.</p>
-      </div>
-      <div class="powerCard">
-        <div class="icon">âš¡</div>
-        <h3>OVERDRIVE</h3>
-        <p>Rapid fire for 12 seconds.</p>
-      </div>
-      <div class="powerCard">
-        <div class="icon">ðŸ”¥</div>
-        <h3>DOUBLE DAMAGE</h3>
-        <p>Deal double damage for 12 seconds.</p>
-      </div>
-      <div class="powerCard">
-        <div class="icon">ðŸ›¡ï¸</div>
-        <h3>ENERGY SHIELD</h3>
-        <p>Temporary damage immunity.</p>
-      </div>
-      <div class="powerCard">
-        <div class="icon">ðŸ’£</div>
-        <h3>MEGA BLAST</h3>
-        <p>Damages every nearby enemy.</p>
-      </div>
-      <div class="powerCard">
-        <div class="icon">ðŸ§²</div>
-        <h3>COIN MAGNET</h3>
-        <p>Attracts nearby credits.</p>
-      </div>
-    </div>
+    <div class="powerGrid"></div>
   </div>
 </div>
 
@@ -245,3 +215,4 @@
 
 </body>
 </html>
+
