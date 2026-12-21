@@ -144,6 +144,12 @@ function update(dt) {
     $("powerHUD").classList.remove("show");
   }
 
+  state.hitMarkerTimer = Math.max(0, state.hitMarkerTimer - dt);
+  if (state.comboTimer > 0) {
+    state.comboTimer -= dt;
+    if (state.comboTimer <= 0) state.combo = 0;
+  }
+
   // Movement & Dash
   if (p.dashTimer > 0) {
     p.dashTimer -= dt;
@@ -216,6 +222,7 @@ function update(dt) {
       if (distance(b, e) < e.radius + 4) {
         e.hp -= b.damage;
         spawnFloatingText(e.x, e.y - e.radius - 6, String(Math.round(b.damage)), "#ffd27d");
+        state.hitMarkerTimer = 0.12;
         hit = true;
         if (e.hp <= 0) {
           killEnemy(e, ui);
@@ -228,6 +235,7 @@ function update(dt) {
     if (!hit && state.boss && distance(b, state.boss) < state.boss.radius + 4) {
       state.boss.hp -= b.damage;
       spawnFloatingText(state.boss.x, state.boss.y - state.boss.radius - 8, String(Math.round(b.damage)), "#ffcf4d");
+      state.hitMarkerTimer = 0.12;
       hit = true;
       if (state.boss.hp <= 0) {
         explosion(state.boss.x, state.boss.y, "#ffcf4d", ui);

@@ -103,9 +103,16 @@ export function killEnemy(e, ui) {
   state.kills++;
   state.totalKills++;
   state.waveKills++;
-  state.coins += e.type === "heavy" ? 25 : 12;
+  state.combo++;
+  state.comboTimer = 3.5;
+  const bonus = state.combo >= 3 ? Math.min(state.combo * 2, 20) : 0;
+  state.coins += (e.type === "heavy" ? 25 : 12) + bonus;
   gainXP(e.type === "heavy" ? 35 : 18, ui);
   updateMission("kills", 1, ui);
+
+  if (state.combo >= 5 && ui && state.combo % 5 === 0) {
+    ui.notify(`${state.combo}x KILLSTREAK! +${bonus} CR`);
+  }
 
   if (Math.random() < 0.25) spawnPickup(e.x, e.y);
 
@@ -135,6 +142,7 @@ export function spawnBoss(ui) {
     shootTimer: 1.5,
   };
   $("bossUI").style.display = "block";
+  playSound("boss");
   if (ui) ui.notify("ARMORED COMMANDER INBOUND!");
 }
 
@@ -142,21 +150,23 @@ export function updateBoss(dt, ui) {
   const b = state.boss;
   if (!b) return;
 
+  const phase2 = b.hp < b.maxHp * 0.5;
   const a = Math.atan2(state.player.y - b.y, state.player.x - b.x);
-  b.x += Math.cos(a) * b.speed * dt;
-  b.y += Math.sin(a) * b.speed * dt;
+  b.x += Math.cos(a) * b.speed * (phase2 ? 1.35 : 1) * dt;
+  b.y += Math.sin(a) * b.speed * (phase2 ? 1.35 : 1) * dt;
 
   b.shootTimer -= dt;
   if (b.shootTimer <= 0) {
-    b.shootTimer = 1.4;
-    for (let i = -2; i <= 2; i++) {
+    b.shootTimer = phase2 ? 0.95 : 1.4;
+    const spreadCount = phase2 ? 3 : 2;
+    for (let i = -spreadCount; i <= spreadCount; i++) {
       const ang = a + i * 0.16;
       state.enemyBullets.push({
         x: b.x,
         y: b.y,
-        vx: Math.cos(ang) * 420,
-        vy: Math.sin(ang) * 420,
-        damage: 14,
+        vx: Math.cos(ang) * (phase2 ? 480 : 420),
+        vy: Math.sin(ang) * (phase2 ? 480 : 420),
+        damage: phase2 ? 18 : 14,
         life: 2.5,
       });
     }
@@ -210,8 +220,8 @@ export function shoot(ui, reloadFn) {
     size: 16,
   });
 
-  state.shake = Math.max(state.shake, 2);
-  playSound("shoot");
+  state.shake = Math.max(state.shake, state.attachments.silencer ? 1 : 2);
+  playSound(w.sfx || "shoot");
   if (ui) ui.updateHUD();
 }
 
@@ -359,19 +369,51 @@ export function updateMission(type, amount, ui) {
 }
 
 export function drawEntities(ctx) {
-  // Pickups
+  // Pickups with glowing aura & icon badge
+  const pickupMeta = {
+    health: { color: "#82d875", icon: "+" },
+    armor: { color: "#63b9e7", icon: "🛡" },
+    ammo: { color: "#e9bd65", icon: "●" },
+    coins: { color: "#ffd24d", icon: "$" },
+    rapid: { color: "#ff9e5e", icon: "⚡" },
+    double: { color: "#ff5b40", icon: "2×" },
+    speed: { color: "#65c9ff", icon: "»" },
+  };
+  const pulse = Math.sin(state.elapsed * 6) * 2;
   for (const p of state.pickups) {
     const pos = screenPos(p.x, p.y);
-    ctx.fillStyle =
-      p.type === "health" ? "#82d875" : p.type === "armor" ? "#63b9e7" : p.type === "coins" ? "#e9bd65" : "#d4a8ff";
+    const meta = pickupMeta[p.type] || { color: "#d4a8ff", icon: "★" };
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = meta.color;
     ctx.beginPath();
-    ctx.arc(pos.x, pos.y, 9, 0, Math.PI * 2);
+    ctx.arc(pos.x, pos.y, 15 + pulse, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#08100f";
+    ctx.font = "700 10px Orbitron";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(meta.icon, pos.x, pos.y + 0.5);
   }
+  ctx.textBaseline = "alphabetic";
 
   // Enemies
   for (const e of state.enemies) {
     const pos = screenPos(e.x, e.y);
+    // Sniper laser-sight telegraph
+    if (e.type === "sniper" && e.shootTimer < 0.7 && distance(e, state.player) < 520) {
+      const pPos = screenPos(state.player.x, state.player.y);
+      ctx.strokeStyle = "#ff4d4d88";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+      ctx.lineTo(pPos.x, pPos.y);
+      ctx.stroke();
+    }
+
     ctx.fillStyle =
       e.type === "heavy" ? "#b94a3e" : e.type === "scout" ? "#e39b3b" : e.type === "sniper" ? "#9d6bff" : "#d65242";
     ctx.beginPath();
@@ -388,11 +430,20 @@ export function drawEntities(ctx) {
   if (state.boss) {
     const b = state.boss;
     const pos = screenPos(b.x, b.y);
-    ctx.fillStyle = "#8a1f1f";
+    const phase2 = b.hp < b.maxHp * 0.5;
+    if (phase2) {
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = "#ff3b30";
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, b.radius + 12 + pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = phase2 ? "#a81414" : "#8a1f1f";
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, b.radius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#ffcf4d";
+    ctx.strokeStyle = phase2 ? "#ff4d4d" : "#ffcf4d";
     ctx.lineWidth = 3;
     ctx.stroke();
   }
@@ -450,6 +501,17 @@ export function drawEntities(ctx) {
   ctx.fillRect(10, -4, 18, 8);
   ctx.restore();
 
+  // Reload progress ring around player
+  if (state.reloadTimer > 0 && state.weapons[state.selected]) {
+    const w = state.weapons[state.selected];
+    const progress = 1 - state.reloadTimer / w.reload;
+    ctx.strokeStyle = "#e9bd65";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(pPos.x, pPos.y, pl.radius + 9, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+    ctx.stroke();
+  }
+
   // Floating Damage Numbers
   ctx.font = "700 13px Orbitron";
   ctx.textAlign = "center";
@@ -460,4 +522,40 @@ export function drawEntities(ctx) {
     ctx.fillText(ft.text, pos.x, pos.y);
   }
   ctx.globalAlpha = 1;
+
+  // Custom Crosshair & Hit-Marker (PC)
+  if (!state.isTouchMode && state.running && !state.paused && !state.dead) {
+    const mx = state.mouse.x;
+    const my = state.mouse.y;
+    const gap = 6 + (state.shootTimer > 0 ? 5 : 0);
+    ctx.strokeStyle = "#ffffffcc";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(mx - gap - 6, my); ctx.lineTo(mx - gap, my);
+    ctx.moveTo(mx + gap, my); ctx.lineTo(mx + gap + 6, my);
+    ctx.moveTo(mx, my - gap - 6); ctx.lineTo(mx, my - gap);
+    ctx.moveTo(mx, my + gap); ctx.lineTo(mx, my + gap + 6);
+    ctx.stroke();
+
+    if (state.hitMarkerTimer > 0) {
+      ctx.strokeStyle = "#ffcf4d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(mx - 8, my - 8); ctx.lineTo(mx - 3, my - 3);
+      ctx.moveTo(mx + 8, my - 8); ctx.lineTo(mx + 3, my - 3);
+      ctx.moveTo(mx - 8, my + 8); ctx.lineTo(mx - 3, my + 3);
+      ctx.moveTo(mx + 8, my + 8); ctx.lineTo(mx + 3, my + 3);
+      ctx.stroke();
+    }
+  }
+
+  // Low-HP pulsing red vignette
+  if (pl.health < pl.maxHealth * 0.35 && state.running) {
+    const alpha = 0.14 + Math.abs(Math.sin(state.elapsed * 4)) * 0.14;
+    const grad = ctx.createRadialGradient(state.W / 2, state.H / 2, state.H * 0.25, state.W / 2, state.H / 2, state.W * 0.65);
+    grad.addColorStop(0, "transparent");
+    grad.addColorStop(1, `rgba(255,40,40,${alpha})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, state.W, state.H);
+  }
 }

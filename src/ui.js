@@ -83,12 +83,15 @@ export function closeShop() {
 
 export function renderShop() {
   const items = [
-    { name: "MEDKIT", desc: "Restore 50 HP", price: 40, action: () => (state.player.health = Math.min(state.player.maxHealth, state.player.health + 50)) },
-    { name: "ARMOR PLATE", desc: "Restore 50 Armor", price: 45, action: () => (state.player.armor = Math.min(state.player.maxArmor, state.player.armor + 50)) },
-    { name: "GRENADE PACK", desc: "+2 Frag Grenades", price: 50, action: () => (state.grenades += 2) },
-    { name: "SPAS-12", desc: "Unlock Shotgun", price: 140, owned: state.owned[2], action: () => { state.owned[2] = true; state.weapons[2].unlocked = true; } },
-    { name: "M24 SNIPER", desc: "Unlock Sniper", price: 220, owned: state.owned[3], action: () => { state.owned[3] = true; state.weapons[3].unlocked = true; } },
-    { name: "M249 LMG", desc: "Unlock LMG", price: 300, owned: state.owned[4], action: () => { state.owned[4] = true; state.weapons[4].unlocked = true; } },
+    { name: "MEDKIT", icon: "➕", cat: "cat-supply", badge: "SUPPLY", desc: "Restore 50 HP", price: 40, action: () => (state.player.health = Math.min(state.player.maxHealth, state.player.health + 50)) },
+    { name: "ARMOR PLATE", icon: "🛡️", cat: "cat-supply", badge: "SUPPLY", desc: "Restore 50 Armor", price: 45, action: () => (state.player.armor = Math.min(state.player.maxArmor, state.player.armor + 50)) },
+    { name: "GRENADE PACK", icon: "💣", cat: "cat-supply", badge: "SUPPLY", desc: "+2 Frag Grenades", price: 50, action: () => (state.grenades += 2) },
+    { name: "SPAS-12", icon: "💥", cat: "cat-weapon", badge: "WEAPON", desc: "Unlock Shotgun", price: 140, owned: state.owned[2], action: () => { state.owned[2] = true; state.weapons[2].unlocked = true; } },
+    { name: "M24 SNIPER", icon: "🎯", cat: "cat-weapon", badge: "WEAPON", desc: "Unlock Sniper", price: 220, owned: state.owned[3], action: () => { state.owned[3] = true; state.weapons[3].unlocked = true; } },
+    { name: "M249 LMG", icon: "🔥", cat: "cat-weapon", badge: "WEAPON", desc: "Unlock LMG", price: 300, owned: state.owned[4], action: () => { state.owned[4] = true; state.weapons[4].unlocked = true; } },
+    { name: "TACTICAL SCOPE", icon: "🔭", cat: "cat-attach", badge: "ATTACH", desc: "-35% Bullet Spread", price: 120, owned: state.attachments.scope, action: () => { state.attachments.scope = true; } },
+    { name: "EXTENDED MAG", icon: "📦", cat: "cat-attach", badge: "ATTACH", desc: "+35% Mag Capacity", price: 150, owned: state.attachments.extended, action: () => { state.attachments.extended = true; state.weapons.forEach((w) => { w.mag = Math.ceil(w.mag * 1.35); w.ammo = w.mag; }); } },
+    { name: "SILENCER", icon: "🔇", cat: "cat-attach", badge: "ATTACH", desc: "Reduced Recoil", price: 110, owned: state.attachments.silencer, action: () => { state.attachments.silencer = true; } },
   ];
 
   window.__shopItems = items;
@@ -96,10 +99,12 @@ export function renderShop() {
   $("shopGrid").innerHTML = items
     .map(
       (it, i) => `
-      <div class="shopCard">
+      <div class="shopCard ${it.cat}">
+        <span class="shopBadge">${it.badge}</span>
+        <div class="shopIcon">${it.icon}</div>
         <h3>${it.name}</h3>
         <p>${it.desc}</p>
-        <div class="price">${it.owned ? "OWNED" : it.price + " CR"}</div>
+        <div class="price">${it.owned ? "EQUIPPED" : it.price + " CR"}</div>
         <button onclick="buyItem(${i})" ${it.owned || state.coins < it.price ? "disabled" : ""}>${it.owned ? "UNLOCKED" : "PURCHASE"}</button>
       </div>`
     )
@@ -119,6 +124,28 @@ export function buyItem(i) {
 export function openPowerups() {
   if (!state.running || state.dead) return;
   state.paused = true;
+  const grid = $("powerScreen").querySelector(".powerGrid");
+  if (grid) {
+    const list = [
+      { key: "rapid", icon: "⚡", name: "RAPID FIRE", desc: "2.5x fire rate for 10s." },
+      { key: "double", icon: "🔥", name: "DOUBLE DAMAGE", desc: "2x bullet damage for 10s." },
+      { key: "speed", icon: "💨", name: "SPEED BOOST", desc: "+45% movement speed for 10s." },
+    ];
+    grid.innerHTML = list
+      .map((p) => {
+        const rem = Math.max(0, state.powers[p.key] || 0);
+        const pct = Math.min(100, (rem / 10) * 100);
+        return `
+        <div class="powerCard ${p.key}">
+          <div class="icon">${p.icon}</div>
+          <h3>${p.name}</h3>
+          <p>${p.desc}</p>
+          <div class="powerStatus">${rem > 0 ? `ACTIVE: ${rem.toFixed(1)}s` : "DROP PICKUP"}</div>
+          <div class="powerBar"><div style="width:${pct}%"></div></div>
+        </div>`;
+      })
+      .join("");
+  }
   $("powerScreen").classList.remove("hidden");
 }
 

@@ -680,3 +680,103 @@ body.twin-stick .mobileActions{
   .aimStick{top:27px;left:27px;width:38px;height:38px}
   body.twin-stick .mobileActions{bottom:124px;right:16px}
 }
+
+/* =========================================
+   STORE & POWERUP VISUALS
+========================================= */
+
+.shopCard{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:4px;
+  padding:14px 12px;
+  background:linear-gradient(180deg,#152224,#0b1314);
+  border:1px solid #ffffff22;
+  border-top:3px solid var(--gold);
+  border-radius:4px;
+  transition:transform .12s,border-color .15s,box-shadow .15s;
+}
+
+.shopCard:hover{
+  transform:translateY(-2px);
+  border-color:var(--gold);
+  box-shadow:0 6px 18px #00000066;
+}
+
+.shopCard.cat-weapon{border-top-color:var(--orange)}
+.shopCard.cat-supply{border-top-color:var(--green)}
+.shopCard.cat-attach{border-top-color:var(--blue)}
+
+.shopIcon{
+  width:46px;
+  height:46px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:22px;
+  background:#ffffff10;
+  border:1px solid #ffffff22;
+  margin-bottom:4px;
+}
+
+.shopBadge{
+  font:700 8px Orbitron;
+  letter-spacing:1px;
+  padding:2px 6px;
+  border-radius:2px;
+  background:#ffffff14;
+  color:#ccc;
+}
+
+.powerCard{
+  position:relative;
+  background:linear-gradient(180deg,#162028,#0a1114);
+  border:1px solid #ffffff22;
+  border-top:3px solid #d4a8ff;
+  border-radius:4px;
+}
+
+.powerCard.rapid{border-top-color:#ff9e5e}
+.powerCard.double{border-top-color:#ff5b40}
+.powerCard.speed{border-top-color:#65c9ff}
+
+.powerCard .icon{
+  width:52px;
+  height:52px;
+  margin:0 auto 8px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:26px;
+  background:#ffffff10;
+  box-shadow:0 0 18px #d4a8ff33;
+}
+
+.powerCard.rapid .icon{box-shadow:0 0 18px #ff9e5e44}
+.powerCard.double .icon{box-shadow:0 0 18px #ff5b4044}
+.powerCard.speed .icon{box-shadow:0 0 18px #65c9ff44}
+
+.powerStatus{
+  margin-top:8px;
+  font:700 10px Orbitron;
+  color:#9fd78c;
+}
+
+.powerBar{
+  height:4px;
+  background:#ffffff18;
+  margin-top:6px;
+  border-radius:2px;
+  overflow:hidden;
+}
+
+.powerBar > div{
+  height:100%;
+  background:linear-gradient(90deg,var(--orange),var(--gold));
+  transition:width .1s linear;
+}

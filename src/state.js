@@ -60,6 +60,10 @@ export const state = {
   pickups: [],
   floatingTexts: [],
   hitMarkers: [],
+  hitMarkerTimer: 0,
+  combo: 0,
+  comboTimer: 0,
+  lowHpFlash: 0,
 
   powers: { rapid: 0, double: 0, speed: 0 },
   mission: { type: "kills", target: 10, progress: 0, reward: 60, text: "ELIMINATE HOSTILES" },
@@ -74,19 +78,23 @@ export const state = {
 };
 
 export const WEAPON_TEMPLATES = [
-  { name: "M4A1 ASSAULT", rate: 0.14, damage: 24, speed: 980, mag: 30, reserve: 150, spread: 0.05, pellets: 1, reload: 1.3 },
-  { name: "MP5 TACTICAL", rate: 0.08, damage: 15, speed: 920, mag: 40, reserve: 200, spread: 0.08, pellets: 1, reload: 1.1 },
-  { name: "SPAS-12 SHOTGUN", rate: 0.65, damage: 18, speed: 780, mag: 8, reserve: 40, spread: 0.24, pellets: 6, reload: 1.7 },
-  { name: "M24 SNIPER", rate: 0.9, damage: 120, speed: 1500, mag: 5, reserve: 25, spread: 0.005, pellets: 1, reload: 1.9 },
-  { name: "M249 LMG", rate: 0.1, damage: 20, speed: 960, mag: 100, reserve: 300, spread: 0.09, pellets: 1, reload: 2.3 },
+  { name: "M4A1 ASSAULT", sfx: "assault", rate: 0.14, damage: 24, speed: 980, mag: 30, reserve: 150, spread: 0.05, pellets: 1, reload: 1.3 },
+  { name: "MP5 TACTICAL", sfx: "smg", rate: 0.08, damage: 15, speed: 920, mag: 40, reserve: 200, spread: 0.08, pellets: 1, reload: 1.1 },
+  { name: "SPAS-12 SHOTGUN", sfx: "shotgun", rate: 0.65, damage: 18, speed: 780, mag: 8, reserve: 40, spread: 0.24, pellets: 6, reload: 1.7 },
+  { name: "M24 SNIPER", sfx: "sniper", rate: 0.9, damage: 120, speed: 1500, mag: 5, reserve: 25, spread: 0.005, pellets: 1, reload: 1.9 },
+  { name: "M249 LMG", sfx: "lmg", rate: 0.1, damage: 20, speed: 960, mag: 100, reserve: 300, spread: 0.09, pellets: 1, reload: 2.3 },
 ];
 
 export function resetWeapons() {
-  state.weapons = WEAPON_TEMPLATES.map((t, i) => ({
-    ...t,
-    ammo: t.mag,
-    unlocked: state.owned[i],
-  }));
+  state.weapons = WEAPON_TEMPLATES.map((t, i) => {
+    const mag = state.attachments.extended ? Math.ceil(t.mag * 1.35) : t.mag;
+    return {
+      ...t,
+      mag,
+      ammo: mag,
+      unlocked: state.owned[i],
+    };
+  });
 }
 
 export function saveGame() {
