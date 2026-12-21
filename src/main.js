@@ -416,6 +416,9 @@ Object.assign(window, {
   openShop: ui.openShop,
   closeShop: ui.closeShop,
   buyItem: ui.buyItem,
+  buyHQItem: ui.buyHQItem,
+  switchHQTab: ui.switchHQTab,
+  returnToHQ: ui.returnToHQ,
   openPowerups: ui.openPowerups,
   closePowerups: ui.closePowerups,
   throwGrenade: () => throwGrenade(ui),
@@ -429,5 +432,6 @@ Object.assign(window, {
 
 createPlayer();
 resetWeapons();
+ui.refreshHQ();
 ui.updateHUD();
 requestAnimationFrame(loop);

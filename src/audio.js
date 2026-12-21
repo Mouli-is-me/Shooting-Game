@@ -17,6 +17,8 @@ export function toggleMute() {
   muted = !muted;
   const btn = $("muteBtn");
   if (btn) btn.innerHTML = `SOUND <span>${muted ? "OFF" : "ON"}</span>`;
+  const hqBtn = $("hqMuteBtn");
+  if (hqBtn) hqBtn.textContent = `AUDIO: ${muted ? "OFF" : "ON"}`;
 }
 
 export function vibrate(ms = 15) {

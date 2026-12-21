@@ -1,10 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>LAST FRONTIER | Tactical Warfare</title>
-
 <link rel="stylesheet" href="styles/main.css">
 </head>
 
@@ -13,94 +12,105 @@
 <div id="game">
 <canvas id="canvas"></canvas>
 
+<!-- 6-ZONE IN-GAME TACTICAL HUD -->
 <div id="hud">
 
-  <div class="topbar">
-    <div class="logo">LAST<span>FRONTIER</span></div>
-    <div class="status">● OPERATION ACTIVE</div>
-    <div class="stats">
-      <span id="clock">00:00</span>
-      <span>SECTOR 07</span>
+  <!-- TOP LEFT: Mission & Wave -->
+  <div class="hud-top-left">
+    <div class="hud-panel hud-brand-bar">
+      <div class="logo">LAST<span>FRONTIER</span></div>
+      <div class="wave-pill">W-<span id="waveText">01</span></div>
+    </div>
+    <div class="hud-panel objective">
+      <small>ACTIVE CONTRACT // SEC-07</small>
+      <strong id="missionName">ELIMINATE HOSTILES</strong>
+      <p id="missionProgress">0 / 10</p>
     </div>
   </div>
 
-  <div class="leftHUD">
-    <div class="statbox">
+  <!-- TOP CENTER: Telemetry, Boss & Alerts -->
+  <div class="hud-top-center">
+    <div class="hud-panel telemetry-strip">
+      <span class="status">● OP-ACTIVE</span>
+      <span>TIME <b id="clock">00:00</b></span>
+      <span>CR <b id="coinsText">000</b></span>
+    </div>
+
+    <div class="bossUI" id="bossUI">
+      <strong>☠ ARMORED COMMANDER ☠</strong>
+      <div class="bar"><div class="fill bossFill" id="bossBar"></div></div>
+    </div>
+
+    <div class="alert" id="alert">
+      <small>HOSTILE FORCES DETECTED</small>
+      <span id="alertText">WAVE 01</span>
+    </div>
+  </div>
+
+  <!-- TOP RIGHT: Radar Minimap & Quick Actions -->
+  <div class="hud-top-right">
+    <div class="minimap">
+      <canvas id="map" width="145" height="145"></canvas>
+    </div>
+    <div class="rightHUD">
+      <button class="action" onclick="openShop()">ARMORY <span>[B]</span></button>
+      <button class="action" onclick="openPowerups()">POWERUPS <span>[P]</span></button>
+      <button class="action" onclick="throwGrenade()">GRENADE <span>[G]</span></button>
+      <button class="action" onclick="togglePause()">PAUSE <span>[ESC]</span></button>
+      <button class="action" id="muteBtn" onclick="toggleMute()">SOUND <span>ON</span></button>
+    </div>
+  </div>
+
+  <!-- BOTTOM LEFT: Health, Armor, Dash & Level -->
+  <div class="hud-bottom-left">
+    <div class="hud-panel statbox">
       <small>HEALTH</small>
       <strong id="healthText">100</strong>
       <div class="bar"><div class="fill healthFill" id="healthBar"></div></div>
     </div>
 
-    <div class="statbox">
+    <div class="hud-panel statbox armor-box">
       <small>ARMOR</small>
       <strong id="armorText">100</strong>
       <div class="bar"><div class="fill armorFill" id="armorBar"></div></div>
     </div>
 
-    <div class="statbox">
-      <small>WAVE</small>
-      <strong id="waveText">01</strong>
+    <div class="hud-panel statbox dash-box">
+      <small>DASH <span>[SPC]</span></small>
+      <div class="bar"><div class="fill dashFill" id="dashBar"></div></div>
     </div>
 
-    <div class="statbox">
-      <small>CREDITS</small>
-      <strong id="coinsText">000</strong>
-    </div>
-
-    <div class="statbox">
-      <small>LEVEL <span id="levelText">1</span></small>
+    <div class="hud-panel statbox xp-box">
+      <small>LVL <span id="levelText">1</span></small>
       <div class="bar"><div class="fill xpFill" id="xpBar"></div></div>
     </div>
   </div>
 
-  <div class="rightHUD">
-    <button class="action" onclick="openShop()">ARMORY <span>[B]</span></button>
-    <button class="action" onclick="openPowerups()">POWERUPS <span>[P]</span></button>
-    <button class="action" onclick="throwGrenade()">GRENADE <span>[G]</span></button>
-    <button class="action" onclick="togglePause()">PAUSE <span>[ESC]</span></button>
-    <button class="action" id="muteBtn" onclick="toggleMute()">SOUND <span>ON</span></button>
+  <!-- BOTTOM CENTER: Grenades, Powerups & Killstreak -->
+  <div class="hud-bottom-center">
+    <div class="hud-panel tactical-chip">FRAG <span id="grenadeCount">3</span></div>
+    <div class="hud-panel tactical-chip" id="streakBadge">STREAK <span>0x</span></div>
+    <div class="powerHUD" id="powerHUD"></div>
   </div>
 
-  <div class="bossUI" id="bossUI">
-    <strong>☠ ARMORED COMMANDER ☠</strong>
-    <div class="bar"><div class="fill bossFill" id="bossBar"></div></div>
-  </div>
-
-  <div class="alert" id="alert">
-    <small>HOSTILE FORCES DETECTED</small>
-    <span id="alertText">WAVE 01</span>
-  </div>
-
-  <div class="objective">
-    <small>ACTIVE CONTRACT</small>
-    <strong id="missionName">ELIMINATE HOSTILES</strong>
-    <p id="missionProgress">0 / 10</p>
-  </div>
-
-  <div class="powerHUD" id="powerHUD"></div>
-
-  <div class="weaponHUD" onclick="cycleWeapon()" style="pointer-events:auto;cursor:pointer" title="Click or scroll to switch weapon">
-    <small>ACTIVE LOADOUT</small>
-    <h2 id="weaponName">M4A1 ASSAULT</h2>
-    <div class="ammo" id="ammo">30 <span>/ 150</span></div>
-    <div class="slots" id="slots"></div>
-  </div>
-
-  <div class="controls">
-    WASD — MOVE<br>
-    MOUSE — AIM<br>
-    LEFT CLICK — FIRE<br>
-    SPACE — DASH<br>
-    R — RELOAD<br>
-    1-5 — WEAPONS
-  </div>
-
-  <div class="minimap">
-    <canvas id="map" width="145" height="145"></canvas>
+  <!-- BOTTOM RIGHT: Active Weapon, Ammo & Controls -->
+  <div class="hud-bottom-right">
+    <div class="controls">
+      WASD — MOVE · SPACE — DASH<br>
+      MOUSE — AIM · LMB — FIRE<br>
+      R — RELOAD · 1-5 — WEAPONS
+    </div>
+    <div class="hud-panel weaponHUD" onclick="cycleWeapon()" title="Click or scroll to switch weapon">
+      <small>ACTIVE LOADOUT</small>
+      <h2 id="weaponName">M4A1 ASSAULT</h2>
+      <div class="ammo" id="ammo">30 <span>/ 150</span></div>
+      <div class="slots" id="slots"></div>
+    </div>
   </div>
 
 </div>
 
+<!-- MOBILE TOUCH CONTROLS -->
 <div id="mobile">
   <div class="joystick" id="joystick">
     <div class="stick" id="stick"></div>
@@ -119,93 +129,129 @@
 
 <div class="notification" id="notification"></div>
 
-<!-- START SCREEN -->
-
+<!-- COMMAND HQ (MAIN MENU, OPERATIONS, ARMORY, PROFILE, SETTINGS) -->
 <div class="overlay" id="startScreen">
-  <div class="panel">
-    <div class="eyebrow">CLASSIFIED OPERATIONS // 2049</div>
-    <h1>OPERATION:<br><span style="color:var(--orange)">LAST FRONTIER</span></h1>
-    <p>
-      The last territories have fallen. Hostile forces control
-      the battlefield. Survive endless waves, collect supplies,
-      upgrade your arsenal and defeat enemy commanders.
-    </p>
-
-    <div class="menuGrid">
-      <div class="card">
-        <h3>01 // ENDLESS WAR</h3>
-        <p>Fight increasingly difficult enemy waves.</p>
+  <div class="hq-shell">
+    <div class="hq-topbar">
+      <div class="logo">LAST<span>FRONTIER</span></div>
+      <div class="hq-nav">
+        <button class="hq-tab active" data-tab="overview" onclick="switchHQTab('overview')">HQ</button>
+        <button class="hq-tab" data-tab="operations" onclick="switchHQTab('operations')">OPERATIONS</button>
+        <button class="hq-tab" data-tab="armory" onclick="switchHQTab('armory')">ARMORY</button>
+        <button class="hq-tab" data-tab="profile" onclick="switchHQTab('profile')">PROFILE</button>
+        <button class="hq-tab" data-tab="settings" onclick="switchHQTab('settings')">SETTINGS</button>
       </div>
-      <div class="card">
-        <h3>02 // BOSS PROTOCOL</h3>
-        <p>Fight powerful commanders every five waves.</p>
-      </div>
-      <div class="card">
-        <h3>03 // TACTICAL ARMORY</h3>
-        <p>Unlock weapons and powerful upgrades.</p>
-      </div>
-      <div class="card">
-        <h3>04 // POWER SYSTEM</h3>
-        <p>Collect rare battlefield power-ups.</p>
+      <div class="hq-telemetry">
+        <span>LVL <b id="hqLevel">1</b></span>
+        <span>CR <b id="hqCoins">0</b></span>
       </div>
     </div>
 
-    <button class="primary" onclick="startGame()">DEPLOY INTO BATTLE →</button>
-    <br>
-    <button class="secondary" onclick="resetProgress()">RESET SAVE DATA</button>
+    <div class="hq-body">
+      <!-- OVERVIEW -->
+      <div class="hq-view active" id="hqView-overview">
+        <div class="classified-stamp">CLASSIFIED // BLACK OPS COMMAND // 2049</div>
+        <div class="hq-hero">
+          <div>
+            <div class="eyebrow">SECTOR 07 // TACTICAL WARFARE</div>
+            <h1>OPERATION:<br><span>LAST FRONTIER</span></h1>
+            <p>
+              Hostile squads have overrun the outer perimeter. Deploy into Sector 07,
+              utilize tactical cover, eliminate enemy commanders, and upgrade your arsenal.
+            </p>
+            <button class="primary" onclick="startGame()">DEPLOY INTO BATTLE →</button>
+          </div>
+          <div class="hq-radar-card">
+            <div class="radar-ring"><div class="radar-sweep"></div></div>
+            <div class="eyebrow">PERIMETER SCAN</div>
+            <strong style="font:700 13px var(--font-mono);color:var(--text-steel)">HOSTILE ACTIVITY: HIGH</strong>
+            <p style="font:400 12px var(--font-body);color:var(--text-muted);margin:6px 0 0">
+              Armored Commanders detected every 5 waves.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- OPERATIONS -->
+      <div class="hq-view" id="hqView-operations">
+        <div class="eyebrow">TACTICAL INTELLIGENCE TERMINAL</div>
+        <h2 style="margin:0 0 6px;font:800 22px var(--font-display)">SECTOR 07 — ENDLESS SURVIVAL</h2>
+        <div class="ops-grid" id="hqOpsGrid"></div>
+        <div style="margin-top:18px">
+          <button class="primary" onclick="startGame()">LAUNCH OPERATION →</button>
+        </div>
+      </div>
+
+      <!-- HQ ARMORY -->
+      <div class="hq-view" id="hqView-armory">
+        <div class="eyebrow">WEAPONS &amp; ATTACHMENTS WORKSTATION</div>
+        <h2 style="margin:0 0 6px;font:800 22px var(--font-display)">TACTICAL ARMORY</h2>
+        <div class="shopGrid" id="hqArmoryGrid"></div>
+      </div>
+
+      <!-- SOLDIER PROFILE -->
+      <div class="hq-view" id="hqView-profile">
+        <div class="eyebrow">CLASSIFIED OPERATOR DOSSIER</div>
+        <h2 style="margin:0 0 6px;font:800 22px var(--font-display)">SOLDIER PROFILE</h2>
+        <div class="ops-grid" id="hqProfileGrid"></div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="hq-view" id="hqView-settings">
+        <div class="eyebrow">SYSTEM CONFIGURATION</div>
+        <h2 style="margin:0 0 12px;font:800 22px var(--font-display)">TERMINAL SETTINGS</h2>
+        <button class="secondary" id="hqMuteBtn" onclick="toggleMute()">AUDIO: ON</button><br>
+        <button class="secondary" id="hqAimBtn" onclick="toggleAimMode()">MOBILE AIM: AUTO</button><br>
+        <button class="secondary danger" onclick="resetProgress()">RESET SAVE DATA</button>
+      </div>
+    </div>
   </div>
 </div>
 
-<!-- SHOP -->
-
+<!-- MID-RUN ARMORY MODAL -->
 <div class="overlay hidden" id="shopScreen">
   <div class="panel">
     <button class="close" onclick="closeShop()">CLOSE ×</button>
-    <div class="eyebrow">TACTICAL PROCUREMENT</div>
+    <div class="eyebrow">FIELD PROCUREMENT</div>
     <h1>ARMORY</h1>
-    <p>AVAILABLE CREDITS: <b id="shopCoins">0</b></p>
+    <p>AVAILABLE CREDITS: <b id="shopCoins" style="color:var(--accent-cyan)">0</b></p>
     <div class="shopGrid" id="shopGrid"></div>
   </div>
 </div>
 
-<!-- POWERUPS -->
-
+<!-- POWERUPS MODAL -->
 <div class="overlay hidden" id="powerScreen">
   <div class="panel">
     <button class="close" onclick="closePowerups()">CLOSE ×</button>
-    <div class="eyebrow">ADVANCED FIELD TECHNOLOGY</div>
+    <div class="eyebrow">FIELD TECH TELEMETRY</div>
     <h1>POWER SYSTEM</h1>
-    <p>Collect these items during combat. Effects activate automatically.</p>
+    <p>Collect tactical drops during combat. Effects activate automatically.</p>
     <div class="powerGrid"></div>
   </div>
 </div>
 
-<!-- PAUSE -->
-
+<!-- PAUSE MODAL -->
 <div class="overlay hidden" id="pauseScreen">
   <div class="panel">
     <div class="eyebrow">OPERATION SUSPENDED</div>
     <h1>PAUSED</h1>
-    <p>Your progress has been preserved.</p>
+    <p>Telemetry and progression preserved.</p>
     <div class="pauseStats" id="pauseStats"></div>
-    <button class="primary" onclick="togglePause()">RESUME</button>
-    <br>
-    <button class="secondary" id="aimModeBtn" onclick="toggleAimMode()">MOBILE AIM: AUTO</button>
-    <br>
-    <button class="secondary" onclick="saveGame();location.reload()">SAVE & EXIT</button>
+    <button class="primary" onclick="togglePause()">RESUME</button><br>
+    <button class="secondary" id="aimModeBtn" onclick="toggleAimMode()">MOBILE AIM: AUTO</button><br>
+    <button class="secondary" onclick="saveGame();location.reload()">SAVE &amp; EXIT</button>
   </div>
 </div>
 
-<!-- GAME OVER -->
-
+<!-- AFTER ACTION REPORT (GAME OVER) -->
 <div class="overlay hidden" id="gameOver">
   <div class="panel">
-    <div class="eyebrow">MISSION TERMINATED</div>
-    <h1 style="color:var(--orange)">SOLDIER DOWN</h1>
-    <p id="finalStats"></p>
-    <button class="primary" onclick="startGame()">REDEPLOY</button>
-    <br>
-    <button class="secondary" onclick="location.reload()">MAIN MENU</button>
+    <div class="classified-stamp">AFTER ACTION REPORT // KIA</div>
+    <h1 style="color:var(--danger-red)">SOLDIER DOWN</h1>
+    <p id="finalStats" class="hidden"></p>
+    <div class="aar-grid" id="aarGrid"></div>
+    <button class="primary" onclick="startGame()">REDEPLOY →</button><br>
+    <button class="secondary" onclick="returnToHQ()">RETURN TO HQ</button>
   </div>
 </div>
 
@@ -215,4 +261,3 @@
 
 </body>
 </html>
-
